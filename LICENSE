@@ -1,0 +1,73 @@
+ONNAÏA — LICENCE PROPRIÉTAIRE
+TOUS DROITS RÉSERVÉS
+
+Copyright © 2026 l'auteur d'ONNAÏA (compte GitHub « onnaia »).
+Contact : contact.onnai@gmail.com
+
+
+1. PROPRIÉTÉ
+
+ONNAÏA, dans son intégralité, est une œuvre protégée par le droit d'auteur
+(articles L111-1 et suivants du Code de la propriété intellectuelle français,
+et conventions internationales, notamment la Convention de Berne).
+
+Sont protégés, sans que cette liste soit limitative : le code source (HTML, CSS,
+JavaScript, Worker), l'architecture et l'organisation du logiciel, le moteur de
+choix des IA, les consignes (« prompts ») écrites pour les IA, les textes, le
+guide, les textes légaux, le nom « ONNAÏA », le logo, l'avatar, les icônes de
+l'application, le design et l'interface, ainsi que les tests et la documentation.
+
+Tous les droits sont réservés à l'auteur. Aucune licence, aucun droit ni aucune
+autorisation n'est accordé, ni expressément ni implicitement, par la simple mise
+à disposition de ce code sur GitHub ou ailleurs.
+
+
+2. CE QUI EST INTERDIT SANS L'ACCORD ÉCRIT ET PRÉALABLE DE L'AUTEUR
+
+- copier, reproduire ou télécharger le code en tout ou en partie, pour le réutiliser ;
+- modifier, adapter, traduire ou créer une œuvre dérivée ;
+- publier, héberger, distribuer, vendre, louer ou mettre à disposition
+  ONNAÏA ou une copie, même modifiée, même gratuitement ;
+- réutiliser le nom, le logo, l'avatar, le design ou les consignes des IA ;
+- présenter tout ou partie d'ONNAÏA comme son propre travail, ou retirer
+  ou modifier cette mention de droits d'auteur ;
+- utiliser le code pour entraîner ou alimenter un modèle d'intelligence artificielle.
+
+
+3. CE QUI EST PERMIS
+
+- utiliser l'application ONNAÏA publiée par l'auteur, normalement, comme
+  n'importe quel visiteur ;
+- consulter le code sur GitHub, comme le permettent les conditions d'utilisation
+  de GitHub, sans le réutiliser.
+
+
+4. COMPOSANTS DE TIERS
+
+Quelques éléments extérieurs restent sous leur propre licence et ne sont pas
+concernés par cette licence : les tracés d'icônes issus de Lucide (licence ISC,
+https://lucide.dev) dans icones.js, et les bibliothèques chargées à la demande
+(pdf.js, mammoth, SheetJS, JSZip, Tesseract.js, jsPDF, highlight.js, KaTeX,
+qrcode-generator, Pyodide, Puter.js), chacune sous la licence de son auteur.
+
+
+5. SANCTIONS
+
+Toute reproduction, représentation ou utilisation non autorisée constitue une
+contrefaçon, sanctionnée notamment par les articles L335-2 et suivants du Code de
+la propriété intellectuelle. L'auteur se réserve le droit d'engager toute action
+pour faire respecter ses droits.
+
+Pour toute demande d'autorisation : contact.onnai@gmail.com
+
+
+-------------------------------------------------------------------------------
+ENGLISH SUMMARY
+
+ONNAÏA — Proprietary licence — All rights reserved.
+Copyright © 2026 the author of ONNAÏA (GitHub account "onnaia").
+This entire project (code, design, prompts, texts, name, logo and images) is
+protected by copyright. No licence is granted. You may not copy, modify,
+redistribute, host, sell, rebrand, claim as your own, or use it to train AI
+models without prior written permission from the author. Viewing the code on
+GitHub is not permission to reuse it. Third-party components keep their own licences.
