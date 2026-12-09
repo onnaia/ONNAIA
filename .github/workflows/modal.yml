@@ -1,0 +1,35 @@
+# Installe la vidéo et la musique de ONNAÏA sur Modal (branche « modal » seulement : le site n'est pas touché).
+# Secrets du dépôt nécessaires : MODAL_TOKEN_ID et MODAL_TOKEN_SECRET (jeton Modal de l'éditeur),
+# HF_TOKEN (clé Hugging Face en lecture : LTX-2.5 se télécharge depuis Hugging Face).
+name: Installer vidéo et musique (Modal)
+on:
+  push:
+    branches: [modal]
+  workflow_dispatch:
+jobs:
+  installer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outil Modal
+        run: pip install --quiet modal
+      - name: Vérifier les secrets
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::Ajoute MODAL_TOKEN_ID et MODAL_TOKEN_SECRET dans Settings > Secrets and variables > Actions"; exit 1; fi
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error::Ajoute HF_TOKEN (clé Hugging Face en lecture) dans Settings > Secrets and variables > Actions"; exit 1; fi
+      - name: Clé Hugging Face pour Modal
+        run: modal secret create onnaia-hf HF_TOKEN="$HF_TOKEN" --force > /dev/null
+      - name: Installer l'application
+        run: modal deploy modal/onnaia_medias.py
+      - name: Télécharger les modèles (sans carte graphique, une seule fois)
+        run: modal run modal/onnaia_medias.py::preparer

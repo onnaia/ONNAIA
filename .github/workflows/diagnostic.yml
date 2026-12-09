@@ -1,0 +1,25 @@
+# Diagnostic de l'application Modal (lancé à la main) : cartes graphiques en marche et derniers journaux. Ne crée rien.
+name: Diagnostic vidéo et musique (Modal)
+on:
+  workflow_dispatch:
+  push:
+    branches: [modal-diagnostic]
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet modal
+      - name: Conteneurs en marche
+        run: modal container list
+      - name: Journaux récents
+        run: timeout 90 modal app logs onnaia-medias || true
+      - name: Arrêt d'urgence (seulement si le message d'envoi contient « ARRET »)
+        if: contains(github.event.head_commit.message, 'ARRET')
+        run: modal app stop onnaia-medias --yes
