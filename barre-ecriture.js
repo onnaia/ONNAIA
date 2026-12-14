@@ -77,8 +77,8 @@ export function preremplir(t) {
 function outil(k) {
   fermerOutils();
   JN.log("outil", { k });
-  if (k === "rfx" || k === "rch" || k === "approfondi") {
-    choisirMode("approfondi");
+  if (k === "rfx" || k === "rch" || k === "approfondi" || k === "reflexion" || k === "agents") {
+    choisirMode("reflexion");
     return;
   }
   if (k === "cmp" || k === "duel" || k === "comparer") {
@@ -183,15 +183,16 @@ export function choisirAssistant() {
 // Commandes « / » : taper « / » au début du message affiche les raccourcis (outils et assistants)
 const COMMANDES = () => [
   {
-    c: "/approfondi",
-    t: "Mode approfondi (recherche et réflexion)",
-    k: "approfondi",
+    c: "/reflexion",
+    t: "Mode Réflexion (recherche et réflexion de plusieurs IA)",
+    k: "reflexion",
   },
   { c: "/studio", t: "Studio de création", k: "studio" },
   { c: "/comparer", t: "Comparer les IA", k: "comparer" },
   { c: "/image", t: "Créer une image", k: "img" },
-  { c: "/recherche", t: "Mode approfondi", k: "rch" },
-  { c: "/reflexion", t: "Mode approfondi", k: "rfx" },
+  { c: "/approfondi", t: "Mode Réflexion", k: "approfondi" },
+  { c: "/recherche", t: "Mode Réflexion", k: "rch" },
+  { c: "/agents", t: "Mode Réflexion", k: "agents" },
   { c: "/document", t: "Mode document", k: "doc" },
   { c: "/vocal", t: "Conversation vocale", k: "voc" },
   { c: "/prompts", t: "Mes prompts enregistrés", k: "prompts" },

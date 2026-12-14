@@ -57,22 +57,16 @@ export function majModes() {
 // Seulement des façons de travailler (pas de raccourcis) ; chaque conversation garde son mode et le retrouve dans l'historique.
 const MODES = [
   {
-    k: "approfondi",
+    k: "reflexion",
     i: "cerveau",
-    t: "Approfondi",
-    s: "Recherche sur Internet et réflexion de plusieurs IA",
+    t: "Réflexion",
+    s: "Onnaïa creuse : recherche sur Internet ou réflexion de plusieurs IA, selon ta question",
   },
   {
     k: "studio",
     i: "palette",
     t: "Studio de création",
     s: "Image, vidéo et musique, avec tous les réglages",
-  },
-  {
-    k: "agents",
-    i: "equipe",
-    t: "Agents à plusieurs",
-    s: "Une équipe d'IA se répartit le travail, puis assemble",
   },
   { k: "reunion", i: "micro", t: "Réunion", s: "Enregistrer, transcrire, compte rendu" },
   { k: "document", i: "document", t: "Document", s: "Rédiger et retoucher un long texte" },
@@ -81,6 +75,11 @@ const MODES = [
 ];
 
 export const MODE_TETE = {
+  reflexion: {
+    i: "cerveau",
+    t: "Mode Réflexion",
+    s: "Onnaïa creuse chaque question : recherche sur Internet et sources quand c'est factuel, réflexion de plusieurs IA quand il faut raisonner. Plus complet et plus lent ; ce mode consomme davantage de quotas et de crédits.",
+  },
   approfondi: {
     i: "cerveau",
     t: "Mode approfondi",
@@ -104,10 +103,11 @@ export const MODE_TETE = {
   },
 };
 
-export const ICONE_MODE = { approfondi: "cerveau", comparer: "colonnes", vocal: "casque", agents: "equipe", reunion: "micro" };
+export const ICONE_MODE = { reflexion: "cerveau", approfondi: "cerveau", comparer: "colonnes", vocal: "casque", agents: "equipe", reunion: "micro" };
 
 // Bandeau compact dès que la conversation a commencé (journal 3.6 : 3 à 4 lignes, trop de place sur téléphone) ; le texte complet reste au début, ou en touchant le bandeau.
 const MODE_COURT = {
+  reflexion: "Creuse · consomme davantage",
   approfondi: "Sourcé · consomme davantage",
   comparer: "Plusieurs IA · consomme davantage",
   vocal: "Échanges à voix haute",
@@ -224,7 +224,7 @@ export function choisirMode(k) {
     ouvrirVocal();
     return;
   }
-  if (k === "approfondi" || k === "comparer" || k === "agents") {
+  if (k === "reflexion" || k === "approfondi" || k === "comparer" || k === "agents") {
     newChat();
     st.modeSuivant = k;
     st.cmpSuivant = "ouvert";

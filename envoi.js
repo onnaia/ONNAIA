@@ -663,7 +663,7 @@ export async function send(t0) {
           /^(ok|oui|non|rien|merci|d accord|super|cool|top|parfait|bien|ca va|salut|bonjour)\b/.test(
             nm(raw),
           ));
-      const appro = c.mode === "approfondi" && !banal,
+      const appro = (c.mode === "approfondi" || c.mode === "reflexion") && !banal,
         approWeb =
           appro &&
           (!!(dec && (dec.web || /^(actualite|recherche|comparatif)$/.test(dec.cat || ""))) ||
@@ -1020,9 +1020,9 @@ export async function send(t0) {
     const t1 = Date.now();
     definirLASTVIA(null);
     const reflexionOn =
-      (!!st.reflexion || c.mode === "approfondi") &&
+      (!!st.reflexion || c.mode === "approfondi" || c.mode === "reflexion") &&
       !(nm(raw).split(" ").length <= 3 && (!dec || dec.cat === "conversation"));
-    if (reflexionOn) wait("Mode approfondi : plusieurs IA travaillent…");
+    if (reflexionOn) wait("Mode Réflexion : plusieurs IA travaillent…");
     st.flux = "";
     let r = await nx.recevoirAutonome({
       texte,
