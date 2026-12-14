@@ -41,6 +41,12 @@ import { brancherMiseEnPage } from "./mise-en-page.js";
 import { brancherConsentement } from "./consentement.js";
 import { brancherDemarrage } from "./demarrage.js";
 
+// Démarrage fiable (3.9.4) : si on arrive ici, c'est que TOUS les fichiers de l'appli se sont bien chargés
+// (aucun import manquant). On annule l'écran « Réessayer » ; les branchements qui suivent ne font qu'armer l'interface.
+try {
+  if (typeof window !== "undefined" && window.__onnaiaPret) window.__onnaiaPret();
+} catch {}
+
 brancherEtat();
 brancherCompte();
 brancherAccueil();
