@@ -756,7 +756,11 @@ function listerCreations() {
           (x) =>
             '<div class="cr-row"><button type="button" class="cr-i" data-cr="' +
             esc(x.id) +
-            '"><span class="mi" aria-hidden="true">' +
+            '"><span class="mi' +
+            (x.thumb ? " cr-vig" : "") +
+            '" aria-hidden="true"' +
+            (x.thumb ? ' data-vig-ref="' + esc(x.thumb) + '" data-vig-type="' + esc(x.type) + '"' : "") +
+            ">" +
             ic((CR.TYPES[x.type] || CR.TYPES.document).ic, 18) +
             '</span><span class="cr-t"><b>' +
             esc(x.titre) +
@@ -786,6 +790,32 @@ function listerCreations() {
         ? "Aucune création ne correspond."
         : "Pas encore de création. Demande par exemple un CV, une lettre, un tableau ou une image : elle apparaîtra ici.") +
       "</p>";
+  peindreVignettes(z);
+}
+
+/* 3.9.4 : miniatures réelles dans la liste (images et vidéos), chargées après coup sans bloquer l'affichage.
+   L'icône reste visible tant que le fichier n'est pas lu ; s'il n'est plus là, l'icône reste. */
+async function peindreVignettes(z) {
+  if (!z) return;
+  for (const el of z.querySelectorAll(".cr-vig[data-vig-ref]")) {
+    const ref = el.dataset.vigRef,
+      type = el.dataset.vigType;
+    delete el.dataset.vigRef;
+    let src = null;
+    try {
+      src = await IMG.lire(ref);
+    } catch {}
+    if (!src || !el.isConnected) continue;
+    const m =
+      type === "video"
+        ? Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "metadata", src: src + "#t=0.1" })
+        : Object.assign(document.createElement("img"), { alt: "", loading: "lazy", src });
+    m.addEventListener("error", () => m.remove(), { once: true });
+    // on garde le badge de position (montage) et on retire seulement l'icône de remplacement
+    for (const ch of [...el.childNodes])
+      if (!(ch.nodeType === 1 && ch.classList && ch.classList.contains("cr-pos"))) el.removeChild(ch);
+    el.insertBefore(m, el.firstChild);
+  }
 }
 
 // « Monter mes vidéos » : on touche les vidéos dans l'ordre du film, puis « Monter »
@@ -816,8 +846,12 @@ function listerMontage(z) {
             esc(x.id) +
             '" aria-pressed="' +
             (k >= 0) +
-            '"><span class="mi cr-num" aria-hidden="true">' +
-            (k >= 0 ? k + 1 : ic("video", 18)) +
+            '"><span class="mi cr-num' +
+            (x.thumb ? " cr-vig" : "") +
+            '"' +
+            (x.thumb ? ' data-vig-ref="' + esc(x.thumb) + '" data-vig-type="video"' : "") +
+            ' aria-hidden="true">' +
+            (k >= 0 ? '<i class="cr-pos">' + (k + 1) + "</i>" : ic("video", 18)) +
             '</span><span class="cr-t"><b>' +
             esc(x.titre) +
             "</b><small>" +
@@ -831,6 +865,7 @@ function listerMontage(z) {
         })
         .join("")
     : '<p class="note cr-vide">Aucune vidéo dans tes créations pour le moment.</p>';
+  peindreVignettes(z);
 }
 
 async function lancerMontage() {

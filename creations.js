@@ -92,8 +92,9 @@ export function estUneVraieCreation(texte) {
  * -> [{ id, type, titre, d, source: "onnaia"|"studio"|"document", metier, skill, nv (nombre de versions), ref, err }] du plus récent au plus ancien
  */
 export function registre() {
-  const propres = lire().map((x) => ({ id: x.id, type: x.type, titre: x.titre, d: x.maj || x.d, source: "onnaia", metier: x.metier, skill: x.skill, nv: x.versions.length, conv: x.conv }));
-  const studio = (lireJSON("onnaia_studio", []) || []).filter((h) => h && h.id && !h.err).map((h) => ({ id: "studio:" + h.id, type: TYPES[h.type] ? h.type : "image", titre: String(h.prompt || "Création du studio").slice(0, 70), d: h.t || 0, source: "studio", metier: "Directeur artistique", skill: h.via ? String(h.via).replace(/\s*\(ta clé\)/, "") : null, nv: 1, ref: h.id }));
+  const vig = (t, r) => ((t === "image" || t === "video") && r ? r : null); // 3.9.4 : réf. du fichier pour la miniature (images et vidéos)
+  const propres = lire().map((x) => ({ id: x.id, type: x.type, titre: x.titre, d: x.maj || x.d, source: "onnaia", metier: x.metier, skill: x.skill, nv: x.versions.length, conv: x.conv, thumb: vig(x.type, (x.versions[x.versions.length - 1] || {}).ref) }));
+  const studio = (lireJSON("onnaia_studio", []) || []).filter((h) => h && h.id && !h.err).map((h) => ({ id: "studio:" + h.id, type: TYPES[h.type] ? h.type : "image", titre: String(h.prompt || "Création du studio").slice(0, 70), d: h.t || 0, source: "studio", metier: "Directeur artistique", skill: h.via ? String(h.via).replace(/\s*\(ta clé\)/, "") : null, nv: 1, ref: h.id, thumb: vig(TYPES[h.type] ? h.type : "image", h.mediaId) }));
   const docs = (lireJSON("onnaia_docs", []) || []).filter((d) => d && d.id).map((d) => ({ id: "doc:" + d.id, type: "document", titre: titreDe(d.texte, "Document sans titre"), d: d.d || 0, source: "document", metier: null, skill: null, nv: 1, ref: d.id }));
   return [...propres, ...studio, ...docs].sort((a, b) => (b.d || 0) - (a.d || 0));
 }
