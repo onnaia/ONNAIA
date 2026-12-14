@@ -2,7 +2,7 @@
 
 Relais : `worker.js` **version 22 — à redéployer** sous le nom `onnaia-relais` (aucun nouveau secret).
 
-- **Nouveau nom (3.9.3)** : NEXUS AI devient **Onnaïa**. Adresse de l'appli : `https://onnaia.github.io/ONNAIA/` ; relais : `https://onnaia-relais.onnaia.workers.dev/`.
+- **Onnaïa** — assistant IA (routeur multi-modèles). Adresse de l'appli : `https://onnaia.github.io/ONNAIA/` ; relais : `https://onnaia-relais.onnaia.workers.dev/`.
 - **Quotas plus justes (3.9.3, relais v22)** : une demande refusée ne compte plus ; tant que les comptes sont fermés, les invités ont le quota des comptes ; la recherche approfondie et les missions comptent comme le mode Approfondi (4), Comparer 3 et la Battle 2, le compte rendu de réunion 1 (tout est réglable dans /admin → Quotas → « Ce que coûte chaque fonction ») ; les petites tâches internes (choix de l'IA, mots de recherche, traduction) ne sont plus retirées des messages, mais restent plafonnées.
 - **Minutes de transcription (3.9.3, relais v22)** : dictée par le relais, fichiers audio et réunions : 60 minutes par jour pour les comptes, 0 pour les invités, et une réserve commune de 8 h par jour (jauge dans /admin).
 - **Modèles en panne (relais v22)** : un modèle qui échoue sans arrêt (5 échecs sans aucune réussite dans la journée) est mis de côté jusqu'au lendemain ; ses dernières erreurs apparaissent dans /admin et dans le rapport. Les modèles à licence non commerciale (Flux 2 dev, Flux 2 Klein 9B) ou interdits en Europe (Llama multimodal) sont refusés d'office ; les filtres (Llama Guard…) ne servent jamais à répondre. Les plafonds par adresse IP ne s'appliquent plus qu'aux invités.
@@ -83,7 +83,6 @@ Assistant IA en français. App web 100 % statique (HTML / JS, ES Modules), hébe
 `index.html`, `app.js`, `config.js`, `journal.js`, `stockage.js`, `medias.js`, `assistants.js`, `icones.js`, `actions.js`, `miniapps.js`, `transfert.js`, `fautes.js`, `execution.js`, `document.js`, `prompts.js`, `routeur-sens.js`, `routage-exemples.js`, `vocal.js`, `compression.js`, `legal.js`, `guide.js`, `onnaia-corps.mjs`, `onnaia-tools.js`,
 `manifest.json`, `sw.js`, `LICENSE`, `logo.webp`, `avatar.webp`, `logo.png`, `avatar.png`, `icon-180.png`, `icon-192.png`, `icon-512.png`.
 (`worker.js` va dans Cloudflare, pas dans GitHub. `README.md`, `.gitignore` et le dossier `tests/` sont facultatifs : ils ne sont pas utilisés par l'application.)
-À supprimer s'ils existent encore : `comptes.js`, `vision.js`, `nexus-brain.js`.
 
 ## Mise en ligne
 1. Mets les fichiers dans ton dépôt, puis Settings → Pages → branche `main`, dossier `/ (root)`.
