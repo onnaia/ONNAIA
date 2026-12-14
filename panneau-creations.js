@@ -247,7 +247,7 @@ function panneauEl() {
   const f = document.createElement("div");
   f.id = "artp-fond";
   f.hidden = true;
-  f.addEventListener("click", () => fermerPanneau());
+  f.addEventListener("click", () => retourPanneau());
   document.body.appendChild(f);
   p.addEventListener("click", (e) => {
     const b = e.target.closest("[data-art]");
@@ -279,7 +279,7 @@ function panneauEl() {
         dx = t.clientX - x0,
         dy = Math.abs(t.clientY - y0);
       x0 = null;
-      if (dx > 70 && dy < 50) fermerPanneau();
+      if (dx > 70 && dy < 50) retourPanneau();
     },
     { passive: true },
   );
@@ -296,6 +296,7 @@ export async function ouvrirPanneau(id, o = {}) {
   PNX.id = x.id;
   PNX.v = null;
   PNX.ouvert = true;
+  PNX.origine = o.origine || null;
   p.hidden = false;
   $("#artp-fond").hidden = false;
   document.documentElement.classList.add("artp-on");
@@ -317,11 +318,19 @@ export function fermerPanneau(silencieux) {
   const f = $("#artp-fond");
   if (f) f.hidden = true;
   document.documentElement.classList.remove("artp-on");
+  PNX.origine = null;
   try {
     const ifr = p.querySelector("iframe");
     if (ifr) ifr.remove();
   } catch {}
   if (!silencieux) JN.log("panneau", { ouvert: false });
+}
+
+/* 3.9.4 : fermeture « retour » (bouton Retour, glisser, clic à l'extérieur) : revient à « Mes créations » si on en vient. */
+function retourPanneau() {
+  const re = PNX.origine === "creations";
+  fermerPanneau();
+  if (re) ouvrirCreations();
 }
 
 // ---------- 3.9.1 : « Ajouter le son » et « Monter mes vidéos » ----------
@@ -479,7 +488,7 @@ async function dessinerPanneau() {
 async function actionPanneau(k, b) {
   const x = elementCreation(PNX.id);
   if (k === "fermer") {
-    fermerPanneau();
+    retourPanneau();
     return;
   }
   if (!x) return;
@@ -904,7 +913,7 @@ export function brancherPanneauCreations() {
     const b = e.target.closest("[data-cr]");
     if (b) {
       FR.hidden = true;
-      ouvrirPanneau(b.dataset.cr);
+      ouvrirPanneau(b.dataset.cr, { origine: "creations" });
       return;
     }
     const a = e.target.closest('[data-a="crstudio"],[data-a="crdoc"]');

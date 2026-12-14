@@ -634,6 +634,7 @@ async function poserMedia(c, o, r, type, t0, prompt, R = {}) {
     o.media = type === "video" ? "video" : "audio";
     o.mediaId = id || undefined;
     o.mediaSrc = URL.createObjectURL(blob);
+    o.mediaIA = { modele: r.modele, via: r.via, sorte: r.sorte || undefined };
   }
   delete o.onnaiaJob;
   delete o.err;

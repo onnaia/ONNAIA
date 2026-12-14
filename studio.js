@@ -74,6 +74,8 @@ function css() {
 #studio .st-vig.err{color:var(--er)}
 #studio .st-panel{width:330px;flex-shrink:0;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px 16px 16px}
 #studio .st-panel h2{margin:2px 0 8px;font-size:15px}
+#studio .st-pan-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#studio .st-pan-h h2{margin:2px 0 8px}
 #studio label{display:block;font-size:12px;color:var(--ink2);margin:10px 0 4px}
 #studio select,#studio input[type=number],#studio input[type=text]{width:100%;padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--tx)!important;-webkit-text-fill-color:var(--tx);opacity:1;font:inherit;font-size:16px}#studio select option{color:var(--tx);background:var(--card)}
 #studio .st-g{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
@@ -103,7 +105,7 @@ function panneauHtml() {
   const l = X.candidats(t, true), formats = [["", "Auto"], ["16:9", "Horizontal 16:9"], ["9:16", "Vertical 9:16"], ["1:1", "Carré 1:1"], ["4:3", "4:3"], ["3:4", "3:4"]];
   const ia = '<option value="auto">Automatique</option>' + l.map((x, i) => '<option value="' + i + '"' + (String(etat.ia) === String(i) ? " selected" : "") + ">" + esc(x.p.nom + " · " + x.m) + "</option>").join("");
   const pro = !X || !X.expert || X.expert(); // 3.9.0 : mode simple = choix automatiques, réglages techniques cachés
-  return `<h2>Réglages</h2>${pro ? `<label for="st-ia">IA</label><select id="st-ia">${ia}</select>${t === "image" ? '<p class="st-aide">Automatique : la meilleure de tes IA, puis l\'IA gratuite d’Onnaïa en secours.</p>' : ""}` : ""}
+  return `<div class="st-pan-h"><h2>Réglages</h2><button type="button" class="st-ic petit" data-st="pan-x" aria-label="Fermer les réglages" title="Fermer">${ic("fermer", 16)}</button></div>${pro ? `<label for="st-ia">IA</label><select id="st-ia">${ia}</select>${t === "image" ? '<p class="st-aide">Automatique : la meilleure de tes IA, puis l\'IA gratuite d’Onnaïa en secours.</p>' : ""}` : ""}
 <div class="st-g">${t !== "image" ? `<div><label for="st-duree">Durée</label>${sel("duree", [["", "Auto"], ...(t === "video" ? [5, 10, 15, 20, 30, 45, 60] : [10, 15, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600]).map((s) => [s, s >= 60 ? Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : "") : s + " s"])], R.duree)}</div>` : ""}
 ${t === "musique" && pro ? `<div><label for="st-niveau">Niveau (Onnaïa)</label>${sel("niveau", [["", "Automatique"], ["rapide", "Rapide"], ["qualite", "Qualité"]], R.niveau)}</div>` : ""}
 ${t !== "musique" ? `<div><label for="st-format">Format</label>${sel("format", formats, R.format)}</div>` : ""}
@@ -257,11 +259,17 @@ export function ouvrirStudio(ctx, o = {}) {
 <input type="file" id="st-file" accept="image/*" hidden>`;
   document.body.appendChild(el);
   el.addEventListener("click", async (e) => {
+    // 3.9.4 : panneau Réglages ouvert + clic à l'extérieur (hors de son bouton) -> on le referme
+    if (etat.panneau && !e.target.closest(".st-panel") && !e.target.closest(".st-bt-reg")) {
+      etat.panneau = false;
+      if (!e.target.closest("[data-st],[data-t],[data-vig]")) { rendreTout(el); return; }
+    }
     const tb = e.target.closest("[data-t]"); if (tb) { lirePanneau(el); if (etat.type !== tb.dataset.t) { etat.type = tb.dataset.t; etat.ia = "auto"; etat.vue = null; if (etat.type === "musique") { etat.ref = null; etat.refUrl = null; } } rendreTout(el); return; }
     const vg = e.target.closest("[data-vig]"); if (vg) { lirePanneau(el); const h = hist().find((x) => x.id === vg.dataset.vig); if (h) { etat.vue = h.id; etat.type = h.type; } rendreTout(el); return; }
     const b = e.target.closest("[data-st]"); if (!b) return; const k = b.dataset.st, h = etat.vue && hist().find((x) => x.id === etat.vue);
     if (k === "fermer") { lirePanneau(el); el.remove(); return; }
     if (k === "reglages") { lirePanneau(el); etat.panneau = !etat.panneau; rendreTout(el); return; }
+    if (k === "pan-x") { lirePanneau(el); etat.panneau = false; rendreTout(el); return; }
     if (k === "creer") { creer(el).catch((x) => { X.toast("Création impossible : " + String(x && x.message || x).slice(0, 80)); X.journal("studio", { etape: "erreur", msg: String(x && x.message || x).slice(0, 120) }); }); return; }
     if (k === "joindre") { el.querySelector("#st-file").click(); return; }
     if (k === "ref-x") { etat.ref = null; etat.refUrl = null; etat.refMime = ""; rendreTout(el); return; }

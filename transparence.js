@@ -166,7 +166,25 @@ export function infoReponse(m) {
       '</dl><button class="b2" data-a="frclose">Fermer</button></div>';
     return;
   }
-  if (m.p === "local")
+  if (m.mediaIA) {
+    const q = m.mediaIA,
+      quoi =
+        q.sorte === "monter"
+          ? "Qui a monté le film"
+          : q.sorte === "son"
+            ? "Qui a ajouté le son"
+            : m.media === "audio"
+              ? "Qui a créé la musique"
+              : "Qui a créé la vidéo";
+    l.push([
+      quoi,
+      q.sorte === "monter"
+        ? "Tes vidéos ont été assemblées sur le serveur d'Onnaïa (montage, sans IA)."
+        : q.via === "Onnaïa"
+          ? "Le modèle <b>" + esc(q.modele) + "</b>, exécuté sur le serveur d'Onnaïa (pas sur ton appareil)."
+          : "Le modèle <b>" + esc(q.modele) + "</b>, via " + esc(q.via) + " (ta clé).",
+    ]);
+  } else if (m.p === "local")
     l.push([
       "Qui a répondu",
       "Onnaïa elle-même, directement sur ton appareil (calcul ou outil exact, sans IA, gratuit et instantané).",
