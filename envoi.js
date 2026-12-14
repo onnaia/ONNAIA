@@ -84,7 +84,11 @@ const VIDEO_RE =
   MUSIQUE_RE =
     /\b(cr[ée]e[rz]?|compose[rz]?|g[ée]n[èe]re[rz]?|fais|faire|produi[st])\b[^.?!,;]{0,40}\b(musique|chanson|morceau|m[ée]lodie|jingle|instrumental|bande[- ]son|beat)\b/i,
   ANIM_RE =
-    /\b(fais|fait|faire|rends?|peux tu)\b[^.?!]{0,30}\b(bouger|animer|anime|vivre)\b|\bdonne[rz]? vie\b|\banime[rz]?\b[^.?!]{0,20}\b(photo|image)\b/i;
+    /\b(fais|fait|faire|rends?|peux tu)\b[^.?!]{0,30}\b(bouger|animer|anime|vivre)\b|\bdonne[rz]? vie\b|\banime[rz]?\b[^.?!]{0,20}\b(photo|image)\b/i,
+  // « fais-moi un prompt / un scénario / des idées pour une vidéo », « comment créer une vidéo », « un tuto »… :
+  // l'utilisateur veut un TEXTE au sujet du média, pas la création du média. On ne lance alors ni vidéo, ni musique, ni image.
+  DEMANDE_TEXTE_MEDIA =
+    /(?<![\p{L}])prompts?(?![\p{L}])|(?<![\p{L}])(?:[ée]cri[st]?|[ée]crire|r[ée]dige[rz]?|donne[rz]?(?:[- ]moi)?|propose[rz]?|sugg[èe]re[rz]?|trouve[rz]?|liste[rz]?|cr[ée]e[rz]?|g[ée]n[èe]re[rz]?|fai[st]|faire)(?![\p{L}])[^.?!]{0,20}(?<![\p{L}])(?:sc[ée]narios?|scripts?|synopsis|storyboards?|id[ée]es?|exemples?|textes?)(?![\p{L}])|(?<![\p{L}])comment(?![\p{L}])[^.?!]{0,25}(?<![\p{L}])(?:cr[ée]er|faire|g[ée]n[ée]rer|r[ée]aliser|produire|animer|monter)(?![\p{L}])|(?<![\p{L}])(?:tutoriel|tuto)s?(?![\p{L}])/iu;
 
 // ---------- Outils demandés par l'IA (elle comprend, Onnaïa exécute) ----------
 async function executerOutils(c, r, raw, tok) {
@@ -574,7 +578,7 @@ export async function send(t0) {
                     ? "musique"
                     : null
                 : null;
-        if (typeM && !st.horsLigne) {
+        if (typeM && !st.horsLigne && !DEMANDE_TEXTE_MEDIA.test(raw)) {
           JN.log("route", { via: typeM, photo: imgJ || undefined });
           let image = null;
           if (imgJ && typeM === "video") {
@@ -603,6 +607,7 @@ export async function send(t0) {
         T0 &&
         !st.horsLigne &&
         !att &&
+        !DEMANDE_TEXTE_MEDIA.test(raw) &&
         (CREER_IMG.test(raw) ||
           (dec && AD === "image" && (dec.confiance == null || dec.confiance >= 0.5) && !question)) &&
         (dec
