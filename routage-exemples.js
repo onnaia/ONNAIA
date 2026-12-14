@@ -18,6 +18,8 @@ export const CATEGORIES = {
   agenda: { f: "general", niveau: 4, action: "agenda", desc: "ajouter un rendez-vous ou un événement à l'agenda" },
   appli: { f: "code", niveau: 5, action: "appli", desc: "créer un jeu, un quiz, un simulateur ou un outil interactif" },
   image: { f: "general", niveau: 4, action: "image", desc: "créer, dessiner ou générer une image" },
+  video: { f: "general", niveau: 4, action: "video", desc: "créer, générer ou animer une vidéo, un clip, un film" },
+  musique: { f: "general", niveau: 4, action: "musique", desc: "créer ou composer une musique, une chanson, une mélodie, une bande son" },
 };
 
 // [phrase, catégorie]
@@ -164,4 +166,25 @@ export const EXEMPLES = [
   ["illustration pour la couverture de mon livre", "image"], ["génère une photo de paysage de Bretagne", "image"], ["fais un visuel pour mon post instagram", "image"],
   ["crée une image de carte de voeux de Noël", "image"], ["dessine Paris sous la neige", "image"], ["une image d'un tigre en aquarelle", "image"],
   ["génère un avatar pour mon profil", "image"], ["fais moi une image de chat astronaute", "image"], ["dessine un monstre gentil pour un enfant", "image"],
+  // vidéo (création du média lui-même)
+  ["crée une vidéo d'un chat qui fait du skate", "video"], ["génère une vidéo verticale de 8 secondes d'une plage", "video"], ["fais moi une vidéo d'un astronaute qui danse", "video"],
+  ["anime cette photo", "video"], ["fais bouger cette image", "video"], ["crée un clip d'une voiture qui roule la nuit", "video"],
+  ["génère un petit film d'un dragon qui vole", "video"], ["fais une vidéo de 5s d'un feu de cheminée", "video"], ["crée une animation d'un logo qui apparaît", "video"],
+  ["fais moi une vidéo horizontale d'une forêt sous la pluie", "video"], ["génère une vidéo d'un robot qui marche dans une ville", "video"], ["crée une vidéo d'un coucher de soleil en accéléré", "video"],
+  ["anime ce dessin de personnage", "video"], ["fais une courte vidéo d'un chien qui court sur la plage", "video"], ["crée une vidéo de 10 secondes d'une fusée qui décolle", "video"],
+  ["génère une vidéo de vagues qui s'écrasent sur des rochers", "video"], ["crée un clip vertical d'une danseuse", "video"], ["fais une vidéo d'un papillon qui se pose sur une fleur", "video"],
+  ["anime ma photo de profil", "video"], ["crée une vidéo cartoon d'un extraterrestre rigolo", "video"], ["génère un film de 6 secondes d'un train qui passe", "video"],
+  // musique (création du média lui-même)
+  ["compose une musique douce au piano", "musique"], ["crée une chanson pop sur l'été", "musique"], ["génère une musique relaxante pour dormir", "musique"],
+  ["fais moi une mélodie entraînante pour une vidéo", "musique"], ["compose un morceau de rock énergique", "musique"], ["crée une musique d'ambiance pour travailler", "musique"],
+  ["génère une chanson d'anniversaire pour ma fille", "musique"], ["compose une bande son épique pour mon jeu", "musique"], ["fais une musique lofi pour étudier", "musique"],
+  ["crée une chanson rap avec des paroles sur le foot", "musique"], ["compose une berceuse toute douce", "musique"], ["génère une musique de jazz tranquille", "musique"],
+  ["fais moi un instrumental de guitare acoustique", "musique"], ["crée une musique électro pour faire du sport", "musique"], ["compose une valse au violon", "musique"],
+  ["génère une chanson reggae sur les vacances", "musique"], ["compose une musique triste au piano", "musique"], ["crée un générique entraînant pour mon podcast", "musique"],
+  ["fais une musique de méditation avec des sons de nature", "musique"], ["compose une chanson country sur un road trip", "musique"], ["génère un beat hip-hop pour rapper dessus", "musique"],
+  // texte À PROPOS d'un média (on veut un texte, PAS lancer la création) — le routeur apprend la différence
+  ["écris moi un prompt pour créer une vidéo d'un chat", "creatif"], ["donne moi des idées de vidéos pour ma chaîne", "creatif"], ["propose des idées de clips pour ma musique", "creatif"],
+  ["écris le scénario d'une vidéo de 30 secondes", "redaction"], ["rédige un storyboard pour une pub", "redaction"], ["écris les paroles d'une chanson sur l'amour", "creatif"],
+  ["comment créer une vidéo avec une IA", "explication"], ["fais moi un tuto pour composer une musique", "explication"], ["donne moi un exemple de prompt pour générer une image", "creatif"],
+  ["écris un script de vidéo youtube sur la cuisine", "redaction"], ["propose moi un titre et une description pour ma vidéo", "redaction"], ["liste des idées de musiques de fond pour un podcast", "conseil"],
 ];

@@ -573,9 +573,9 @@ export async function send(t0) {
               ? null
               : // « écris les paroles », « les paroles de… » : du texte ; « crée une chanson avec des paroles » : une musique (3.9.1)
                 !/youtu|https?:\/\/|lyrics|texte d|(?<!\p{L})(?:[ée]cri[st]?|[ée]crire|r[ée]dige[rz]?|donne[rz]?|trouve[rz]?)(?!\p{L})[^.?!]{0,30}\bparoles\b|\bparoles (?:de|du|des)\b/iu.test(raw)
-                ? VID.test(raw) || (imgJ && ANIM.test(raw))
+                ? VID.test(raw) || AD === "video" || (imgJ && ANIM.test(raw))
                   ? "video"
-                  : !att && MUS.test(raw)
+                  : !att && (MUS.test(raw) || AD === "musique")
                     ? "musique"
                     : null
                 : null;
