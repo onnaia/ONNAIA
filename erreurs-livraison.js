@@ -96,7 +96,7 @@ export function messagePanne(kind) {
   const map = {
     transport_missing:
       "Je ne peux pas répondre pour le moment : le service est momentanément indisponible. Réessaie dans un instant.",
-    auth: "Je ne peux pas répondre pour le moment : le service est momentanément indisponible. Réessaie dans quelques minutes.",
+    auth: "Je ne peux pas utiliser cette IA pour le moment (clé refusée ou expirée). Vérifie ta clé dans Réglages, ou réessaie plus tard.",
     quota: "Beaucoup de monde utilise Onnaïa en ce moment. Réessaie dans quelques minutes.",
     timeout: "La réponse met trop de temps à arriver. Réessaie : je tenterai une autre IA.",
     network: "Je n'arrive pas à joindre le service. Vérifie ta connexion Internet, puis réessaie.",

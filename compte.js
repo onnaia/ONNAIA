@@ -33,7 +33,7 @@ export function messageQuota(d, puterOK = false) {
   const base = String((d && d.error) || "Tu as atteint la limite du jour. Reviens demain.");
   return puterOK
     ? base
-    : base + " Pour continuer tout de suite avec l'IA, connecte Puter : c'est gratuit (bouton « Débloquer plus d'IA gratuites » ci-dessous).";
+    : base + " Pour continuer tout de suite avec l'IA, connecte Puter (gratuit) via le bouton « Débloquer plus d'IA gratuites ».";
 }
 
 const versRelais = (u) => {

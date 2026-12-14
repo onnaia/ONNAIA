@@ -375,7 +375,7 @@ export function rset() {
     (puterOK ? "Se déconnecter de Puter" : "Se connecter à Puter (gratuit)") +
     "</button>";
   b +=
-    '<div class="set-sub">Ta propre IA (clé API)</div><div class="set-note">Pour les connaisseurs : si tu as une clé API , Onnaïa l\'utilisera <b>en premier</b>, ce qui économise les crédits communs. Choisis ton fournisseur et colle ta clé : Onnaïa vérifie la clé, lit la liste de ses modèles (sans rien consommer), les garde tous et les classe elle-même par fonction, qualité, vitesse et fiabilité. Tu n\'as pas à choisir de modèle (laisse <b>*</b>) ; tu peux quand même en imposer un en écrivant son nom. Ta clé est gardée sur cet appareil ; si un fournisseur refuse les appels venant d\'un navigateur, l\'appel passe par le relais Onnaïa, sans que ta clé y soit enregistrée.</div><div id="paBox">';
+    '<div class="set-sub">Ta propre IA (clé API)</div><div class="set-note">Pour les connaisseurs : si tu as une clé API, Onnaïa l\'utilisera <b>en premier</b>, ce qui économise les crédits communs. Choisis ton fournisseur et colle ta clé : Onnaïa vérifie la clé, lit la liste de ses modèles (sans rien consommer), les garde tous et les classe elle-même par fonction, qualité, vitesse et fiabilité. Tu n\'as pas à choisir de modèle (laisse <b>*</b>) ; tu peux quand même en imposer un en écrivant son nom. Ta clé est gardée sur cet appareil ; si un fournisseur refuse les appels venant d\'un navigateur, l\'appel passe par le relais Onnaïa, sans que ta clé y soit enregistrée.</div><div id="paBox">';
   st.perso.forEach((p, k) => {
     b +=
       '<div class="set-line"><label class="sw"><input type="checkbox" data-pa-on="' +

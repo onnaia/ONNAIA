@@ -134,21 +134,17 @@ function qualiteVoix(v) {
 
 function noteVoix(v) {
   const t = (v.name + " " + (v.voiceURI || "")).toLowerCase();
+  // Onnaïa a une voix féminine : on choisit d'abord une voix française féminine ; les voix masculines restent sélectionnables à la main dans les Réglages.
+  const feminine = /audrey|aur[ée]lie|am[ée]lie|marie|virginie|julie|c[ée]line|chantal|l[ée]a|sophie|charlotte|val[ée]rie|denise|vivienne|eloise/.test(t);
+  const masculine = /thomas|paul|nicolas|mathieu|mathias|henri|r[ée]mi|r[ée]my|daniel|guillaume|yannick/.test(t);
   return (
     qualiteVoix(v) * 20 +
-    (/audrey/.test(t)
-      ? 4
-      : /thomas/.test(t)
-        ? 3
-        : /aur[ée]lie/.test(t)
-          ? -60
-          : /denise|henri|vivienne|eloise|remy|rémi|google/.test(t)
-            ? 2
-            : 0) +
+    (feminine ? 30 : masculine ? -30 : 0) +
+    (/audrey/.test(t) ? 3 : 0) +
     (/fr[-_]fr/i.test(v.lang) ? 2 : -40) +
     (v.localService === false ? 1 : 0)
   );
-} // Aurélie : pas choisie d'office (à la demande), reste sélectionnable
+}
 
 export const nomVoix = (v) =>
   v.name.replace(/\s*\((premium|enhanced|de qualité|améliorée?)\)\s*/i, "") +
