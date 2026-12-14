@@ -1,6 +1,6 @@
 // Réglages fixes d’ONNAÏA (public).
 // Les clés Groq / OpenRouter / Tavily / Cloudflare NE SONT PAS ici : ce sont des secrets du Worker Cloudflare.
-export const VERSION = "3.9.3";
+export const VERSION = "3.9.4";
 export const WORKER_URL = "https://onnaia-relais.onnaia.workers.dev/";
 // Fournisseurs proposés pour ajouter une IA personnelle (API de type OpenAI).
 // « cat » : fournisseur dont Onnaïa connaît déjà les modèles → l'IA personnelle remplace alors les crédits partagés d’Onnaïa.
