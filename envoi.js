@@ -551,9 +551,10 @@ export async function send(t0) {
         // ou un mot d'appli (jeu, quiz, simulateur…) avec une décision sûre du routeur.
         if (
           st.appli ||
-          AP.test(raw) ||
-          MA.estDemandeAppli(raw) ||
-          (dec && AD === "appli" && mentionne && (dec.confiance == null || dec.confiance >= 0.6))
+          ((AP.test(raw) ||
+            MA.estDemandeAppli(raw) ||
+            (dec && AD === "appli" && mentionne && (dec.confiance == null || dec.confiance >= 0.6))) &&
+            !DEMANDE_TEXTE_MEDIA.test(raw))
         ) {
           st.appli = false;
           majModes();
@@ -593,7 +594,7 @@ export async function send(t0) {
       const T0 = await needTools().catch(() => null);
       // 3.7.2 : « Rends l'image plus réaliste », « ajoute un chapeau » juste après une image : nouvelle version de CETTE image
       // (la modification est fusionnée avec sa description : le sujet n'est jamais perdu)
-      if (!st.horsLigne && !att && estModifImage(raw)) {
+      if (!st.horsLigne && !att && estModifImage(raw) && !DEMANDE_TEXTE_MEDIA.test(raw)) {
         const derAI = [...c.m.slice(0, -1)].reverse().find((x) => x.r === "ai");
         if (derAI && derAI.img && !derAI.err && derAI.prompt) {
           JN.log("route", { via: "image_modif" });
