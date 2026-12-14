@@ -215,19 +215,7 @@ export function brancherClicsMessages() {
     } else if (a === "re") {
       await reask(+b.dataset.i);
     } else if (a === "cp") toast((await copy(m.c)) ? "Copié" : "Copie impossible");
-    else if (a === "sv") {
-      const ex = (st.saved || []).find((s) => s.c === m.c && s.conv === c.id);
-      if (ex) {
-        toast("Déjà dans « Sauvegardés » (historique)");
-        return;
-      }
-      st.saved = [
-        ...(st.saved || []),
-        { id: Date.now(), d: Date.now(), t: c.t || m.c.slice(0, 40), c: m.c, p: m.p, conv: c.id },
-      ];
-      S.s("saved", st.saved);
-      toast("Sauvegardé : retrouve-le dans l'historique");
-    } else if (a === "dl") showDl(+b.dataset.i);
+    else if (a === "dl") showDl(+b.dataset.i);
     else if (a === "creation") {
       if (m.creation) ouvrirPanneau(m.creation);
     } else if (a === "fdl" || a === "fpart") actionFichier(a, c, +b.dataset.i, b.dataset.f || "");
@@ -416,22 +404,6 @@ export function brancherClicsMessages() {
       render();
       view("chat");
       rehydrater(cur0());
-    }
-  };
-
-  $("#stock").onclick = async (e) => {
-    const del = e.target.closest("[data-svdel]");
-    if (del) {
-      st.saved = (st.saved || []).filter((s) => s.id != del.dataset.svdel);
-      S.s("saved", st.saved);
-      rhist();
-      toast("Supprimé");
-      return;
-    }
-    const cp = e.target.closest("[data-svcp]");
-    if (cp) {
-      const s = (st.saved || []).find((x) => x.id == cp.dataset.svcp);
-      if (s) toast((await copy(s.c)) ? "Copié" : "Copie impossible");
     }
   };
 }

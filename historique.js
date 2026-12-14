@@ -38,27 +38,6 @@ export function rhist() {
     : '<div class="h">' +
       (pv ? "Aucune conversation dans ce projet pour l'instant." : "Aucune conversation.") +
       "</div>";
-  const sv = (st.saved || []).filter((s) => !q || norm((s.t || "") + " " + (s.c || "")).includes(q));
-  const se = $("#stock");
-  if (se)
-    se.innerHTML =
-      '<div class="stock-title">Stockage</div><div class="h" style="margin-top:0">' +
-      sv.length +
-      " élément" +
-      (sv.length > 1 ? "s" : "") +
-      " sauvegardé" +
-      (sv.length > 1 ? "s" : "") +
-      "</div>" +
-      (sv.length
-        ? sv
-            .slice()
-            .reverse()
-            .map(
-              (s) =>
-                `<div class="stock-card"><b>${esc(s.t || "Réponse sauvegardée")}</b><br><small>${new Date(s.d).toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · ${"ONNAÏA"}</small><div class="h">${esc((s.c || "").slice(0, 160))}${(s.c || "").length > 160 ? "…" : ""}</div><div class="stock-actions"><button data-svcp="${s.id}">${ic("copier", 14)} Copier</button><button data-svdel="${s.id}">${ic("corbeille", 14)} Supprimer</button></div></div>`,
-            )
-            .join("")
-        : '<div class="h">Aucun élément sauvegardé.</div>');
 }
 
 // Nouvelle conversation : l'avatar revient au centre ; une animation ponctuelle en cours (clin d'œil, tour…) est arrêtée proprement.

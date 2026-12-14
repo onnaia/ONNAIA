@@ -130,7 +130,6 @@ export function render() {
                 ["dl", "telecharger", "Télécharger (Word, PDF…)"],
                 ["doc", "document", "Ouvrir en mode document"],
               ]),
-          ["sv", "signet", "Sauvegarder"],
           ...(m.err
             ? []
             : [
