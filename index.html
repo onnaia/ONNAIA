@@ -103,7 +103,9 @@ html.appli-plein,html.appli-plein body{overflow:hidden}html.appli-plein main{z-i
 /* ===== AVATAR DE FOND : proportionné à la plus petite dimension de l'écran ===== */
 #bgav{position:absolute;left:0;right:0;top:calc(var(--headh) + 10px);z-index:0;pointer-events:none;display:flex;justify-content:center;transition:opacity .5s ease,transform .5s ease}
 #bgav .avw{position:relative;width:var(--avt);aspect-ratio:1;animation:fly 7s ease-in-out infinite}
-#bgav img{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 22px rgba(90,60,200,.28))}
+/* Halo (ombre douce) sans filtre : sur iOS, filter:drop-shadow + animation transform sur la même image faisait apparaître un carré et disparaître l'avatar. Un dégradé radial donne la même ombre, sans jamais clignoter ni encadrer. */
+#bgav .avw::after{content:"";position:absolute;z-index:-1;left:50%;bottom:3%;width:76%;height:44%;transform:translateX(-50%);background:radial-gradient(50% 50% at 50% 50%,rgba(90,60,200,.30),rgba(90,60,200,0) 72%);pointer-events:none}
+#bgav img{width:100%;height:100%;display:block}
 #bgav.home{opacity:1;transform:translateY(var(--acc-dec,0px))}
 #bgav.chat{opacity:.16;transform:translateY(calc(50vh - var(--headh) - 130px)) scale(1.15)}
 #bgav.off{opacity:0}
