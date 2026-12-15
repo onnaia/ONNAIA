@@ -41,47 +41,22 @@ import { brancherMiseEnPage } from "./mise-en-page.js";
 import { brancherConsentement } from "./consentement.js";
 import { brancherDemarrage } from "./demarrage.js";
 
-// Démarrage fiable (3.9.4) : si on arrive ici, c'est que TOUS les fichiers de l'appli se sont bien chargés
-// (aucun import manquant). On annule l'écran « Réessayer » ; les branchements qui suivent ne font qu'armer l'interface.
+// Démarrage fiable (#152) : si on arrive ici, TOUS les fichiers de l'appli se sont bien chargés (aucun import manquant).
+// Chaque branchement est ensuite isolé : si l'un échoue (bug ponctuel d'un module), on le note dans la console mais on
+// ne gèle pas tout — l'interface reste utilisable. L'écran « Réessayer » n'est retiré qu'une fois l'interface armée.
+const BRANCHEMENTS = [
+  brancherEtat, brancherCompte, brancherAccueil, brancherTaches, brancherSauvegardeConversations,
+  brancherPanneauCreations, brancherEquipeIa, brancherAffichageMessages, brancherMoteurIa, brancherPuter,
+  brancherRelaisAnnuaire, brancherDemarrageIa, brancherPausesIa, brancherApplisAuDemarrage, brancherNotifications,
+  brancherApparence, brancherAudience, brancherInstallation, brancherReglages, brancherNavigation,
+  brancherEnvoi, brancherMenus, brancherProjets, brancherActionsMessage, brancherRaccourcis,
+  brancherAssistantsUi, brancherTransfertUi, brancherModes, brancherHistorique, brancherBarreEcriture,
+  brancherPiecesJointes, brancherDictee, brancherVoix, brancherClicsMessages, brancherConnexion,
+  brancherMiseEnPage, brancherConsentement, brancherDemarrage,
+];
+for (const fn of BRANCHEMENTS) {
+  try { fn(); } catch (e) { try { console.error("ONNAÏA — démarrage : « " + (fn && fn.name) + " » a échoué", e); } catch {} }
+}
 try {
   if (typeof window !== "undefined" && window.__onnaiaPret) window.__onnaiaPret();
 } catch {}
-
-brancherEtat();
-brancherCompte();
-brancherAccueil();
-brancherTaches();
-brancherSauvegardeConversations();
-brancherPanneauCreations();
-brancherEquipeIa();
-brancherAffichageMessages();
-brancherMoteurIa();
-brancherPuter();
-brancherRelaisAnnuaire();
-brancherDemarrageIa();
-brancherPausesIa();
-brancherApplisAuDemarrage();
-brancherNotifications();
-brancherApparence();
-brancherAudience();
-brancherInstallation();
-brancherReglages();
-brancherNavigation();
-brancherEnvoi();
-brancherMenus();
-brancherProjets();
-brancherActionsMessage();
-brancherRaccourcis();
-brancherAssistantsUi();
-brancherTransfertUi();
-brancherModes();
-brancherHistorique();
-brancherBarreEcriture();
-brancherPiecesJointes();
-brancherDictee();
-brancherVoix();
-brancherClicsMessages();
-brancherConnexion();
-brancherMiseEnPage();
-brancherConsentement();
-brancherDemarrage();
