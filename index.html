@@ -360,7 +360,11 @@ html:not(.expert) #modesb{visibility:hidden;pointer-events:none}#modesb.on{backg
 #modetete .seg{display:inline-flex;gap:4px;margin-top:6px}
 #modetete .seg button{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink2);font:inherit;font-size:12px;cursor:pointer}
 #modetete .seg button[aria-pressed="true"]{background:rgba(var(--bc),.14);color:var(--tx);border-color:transparent;font-weight:600}
-html.avec-mode #msgs{padding-top:12px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14px,#000 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 14px,#000 100%)}#modetete.compact{padding:6px 6px 6px 10px;gap:10px;border-radius:16px;cursor:pointer}#modetete.compact .mi{width:28px;height:28px;border-radius:8px}#modetete.compact .mt2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#modetete.compact .mt2 b{font-size:13px}#modetete.compact small{display:inline;font-size:12px}#modetete.compact .seg{margin-top:0}#modetete.compact .mx{width:30px;height:30px}html.avec-mode #bgav{display:none}
+html.avec-mode #msgs{padding-top:12px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14px,#000 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 14px,#000 100%)}#modetete.compact{padding:6px 6px 6px 10px;gap:10px;border-radius:16px;cursor:pointer}#modetete.compact .mi{width:28px;height:28px;border-radius:8px}#modetete.compact .mt2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#modetete.compact .mt2 b{font-size:13px}#modetete.compact small{display:inline;font-size:12px}#modetete.compact .seg{margin-top:0}#modetete.compact .mx{width:30px;height:30px}
+/* 3.9.5 (#141) : en mode, l'avatar ne disparaît plus de l'accueil — il reste visible, réduit et placé sous le bandeau (JS : --av-mode). En conversation (avatar « chat »/« off »), on garde l'ancien comportement. */
+html.avec-mode #bgav.chat,html.avec-mode #bgav.off{display:none}
+html.avec-mode #bgav.home{top:var(--av-mode,calc(var(--headh) + 10px));transform:none}
+html.avec-mode #bgav.home .avw{width:calc(var(--avt) * .6)}
 .hi .hi-mode{display:inline-flex;vertical-align:-2px;margin-right:4px;color:var(--brand)}
 .hist-espaces{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
 .hist-espaces button{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:inherit;font-size:14px;text-align:left;cursor:pointer}

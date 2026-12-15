@@ -75,11 +75,27 @@ export function centrerAccueil() {
     bas = w && w.querySelector(".wel-bas"),
     s = w && w.querySelector(".wel-s");
   r.style.setProperty("--acc-dec", "0px");
+  r.style.removeProperty("--av-mode"); // 3.9.5 (#141) : réinitialise le placement « avatar en mode »
   if (!w || !bas || !s) return;
   const haut = w.getBoundingClientRect().top,
     bloc = s.getBoundingClientRect().bottom - haut, // avatar + salutation, sans décalage
     libre = bas.getBoundingClientRect().top - ESPACE_BAS - haut - bloc;
   r.style.setProperty("--acc-dec", Math.max(0, Math.round(libre / 2)) + "px");
+  // 3.9.5 (#141) : en mode (bandeau affiché), l'avatar reste sur l'accueil, réduit et centré dans l'espace libre
+  // entre le bas du bandeau et la salutation (il n'est plus masqué derrière le bandeau).
+  const av = document.getElementById("bgav"),
+    mode = document.getElementById("modetete");
+  if (r.classList.contains("avec-mode") && av && av.className === "home" && mode && !mode.hidden) {
+    const avw2 = av.querySelector(".avw");
+    if (avw2) {
+      const mb = mode.getBoundingClientRect().bottom,
+        avh = avw2.getBoundingClientRect().height || 120;
+      let top = Math.round(mb + (haut - mb - avh) / 2);
+      top = Math.max(Math.round(mb + 6), top);
+      if (top + avh > haut - 6) top = Math.round(mb + 6); // écran court : juste sous le bandeau
+      r.style.setProperty("--av-mode", top + "px");
+    }
+  }
 }
 export function syncAv() {
   const b = document.getElementById("bgav");

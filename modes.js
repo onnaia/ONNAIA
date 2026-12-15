@@ -1,6 +1,7 @@
 // modes.js — Modes de fonctionnement (bouton à côté de l'historique) et choix du mode d'une
 // conversation.
 import { ic } from "./icones.js";
+import { centrerAccueil } from "./accueil.js";
 import * as JN from "./journal.js";
 import { assistantCourant } from "./assistants-ui.js";
 import { fermerOutils, majBoutonAssistant } from "./barre-ecriture.js";
@@ -134,6 +135,7 @@ export function majModeTete() {
   if (!d) {
     el.hidden = true;
     el.innerHTML = "";
+    requestAnimationFrame(centrerAccueil); // 3.9.5 (#141) : l'avatar reprend sa place normale
     return;
   }
   const c = cur0(),
@@ -161,6 +163,7 @@ export function majModeTete() {
     ic("fermer", 16) +
     "</button>";
   el.hidden = false;
+  requestAnimationFrame(centrerAccueil); // 3.9.5 (#141) : replace l'avatar sous le bandeau du mode
 }
 
 export function fermerModes() {
