@@ -416,13 +416,18 @@ html.avec-mode #bgav.home .avw{width:calc(var(--avt) * .6)}
 .cr-t{display:flex;flex-direction:column;min-width:0}
 .cr-mt{margin:0 0 10px}.cr-mt .note{margin:0 0 8px}.cr-mt-a{margin-top:0}
 .cr-film{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
-.cr-film-i{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;border:1px solid var(--brand);background:rgba(var(--bc),.08)}
+.cr-film-i{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;border:1px solid var(--brand);background:rgba(var(--bc),.08)}
 .cr-film-n{min-width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--brand);color:#fff;font-weight:700;font-size:12px;flex-shrink:0}
 .cr-film-t{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cr-film-b{display:flex;gap:2px;flex-shrink:0}
 .cr-film-x{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink2);background:transparent;border:0;cursor:pointer}
 .cr-film-x:hover:not(:disabled),.cr-film-x:focus-visible:not(:disabled){color:var(--brand);background:rgba(var(--bc),.12)}
 .cr-film-x:disabled{opacity:.3}
+.cr-cut{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:2px;padding-top:6px;border-top:1px dashed rgba(var(--bc),.25)}
+.cr-cut-l{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2)}
+.cr-cut-i{width:72px;padding:5px 7px;border-radius:9px;border:1px solid var(--line);background:var(--soft);color:var(--tx);font:inherit;font-size:13.5px}
+.cr-cut-i:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.cr-cut-d{font-size:12px;color:var(--dm);margin-left:auto}
 .cr-i[aria-pressed="true"]{border-color:var(--brand);background:rgba(var(--bc),.10)}
 .cr-num{min-width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:var(--brand)}.cr-t b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cr-t small{color:var(--dm);font-size:12px}
 .hist-espaces button:only-child{grid-column:1 / -1}

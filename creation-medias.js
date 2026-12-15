@@ -804,13 +804,17 @@ export function ajouterSonVideo(c, att, raw) {
   });
 }
 
-/** « Monter mes vidéos » : items = [{blob, titre, duree?}] dans l'ordre choisi. */
+/** « Monter mes vidéos » : items = [{blob, titre, duree?, debut?, fin?}] dans l'ordre choisi. debut/fin (s) découpent le clip. */
 export function monterVideos(c, items) {
-  const duree = items.reduce((s, x) => s + (+x.duree || 0), 0);
+  const dureeClip = (x) => { const d = +x.duree || 0; const fin = x.fin == null ? d : +x.fin; return Math.max(0, fin - (+x.debut || 0)); };
+  const duree = items.reduce((s, x) => s + dureeClip(x), 0);
+  const decoupes = items.some((x) => (+x.debut || 0) > 0.05 || x.fin != null)
+    ? items.map((x) => ({ debut: +x.debut || 0, fin: x.fin == null ? null : +x.fin }))
+    : null;
   travailOnnaia(c, {
     sorte: "monter",
     prompt: "Montage : " + items.map((x) => x.titre || "vidéo").join(" + ").slice(0, 300),
     debut: "Montage de tes " + items.length + " vidéos dans l'ordre choisi, avec un fondu entre chacune…",
-    lancer: () => lancerMontageOnnaia({ blobs: items.map((x) => x.blob), duree, workerUrl: WORKER_URL }),
+    lancer: () => lancerMontageOnnaia({ blobs: items.map((x) => x.blob), decoupes, duree, workerUrl: WORKER_URL }),
   });
 }

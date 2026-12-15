@@ -33,6 +33,8 @@ export const candidatOnnaia = (type) => ({
 export const onnaiaMediaDispo = (cfV, caps) => +cfV >= 18 && !!(caps && caps.medias);
 /** « Ajouter le son » et « Monter mes vidéos » : relais v20. */
 export const onnaiaMontageDispo = (cfV, caps) => +cfV >= 20 && !!(caps && caps.medias);
+/** Découpe d'un clip (début/fin) au montage : relais v24 (sinon le montage reste possible, sans découpe). */
+export const onnaiaDecoupeDispo = (cfV, caps) => +cfV >= 24 && !!(caps && caps.medias);
 
 const sansAccents = (s) =>
   String(s || "")
@@ -255,17 +257,21 @@ export async function lancerSonOnnaia({ blob, demande, workerUrl, demanderIA = n
  * « Monter mes vidéos » : les vidéos dans l'ordre, assemblées en un film (fondu image et son). → {id, modele, minutes, sorte}
  * duree : durée totale connue (secondes), pour l'estimation et la limite de 5 min.
  */
-export async function lancerMontageOnnaia({ blobs, duree = 0, workerUrl, signal = null, fetchFn = (...x) => fetch(...x) }) {
-  const l = (blobs || []).filter((b) => b && b.size);
-  if (l.length < 2) throw erreur("choisis au moins 2 vidéos");
-  if (l.length > MONTAGE_MAX.videos) throw erreur("30 vidéos au plus dans un montage");
-  if (l.reduce((s, b) => s + b.size, 0) > MONTAGE_MAX.octets) throw erreur("vidéos trop lourdes : 150 Mo au plus en tout");
+export async function lancerMontageOnnaia({ blobs, decoupes = null, duree = 0, workerUrl, signal = null, fetchFn = (...x) => fetch(...x) }) {
+  const paires = (blobs || []).map((b, i) => ({ b, d: Array.isArray(decoupes) ? decoupes[i] : null })).filter((p) => p.b && p.b.size);
+  if (paires.length < 2) throw erreur("choisis au moins 2 vidéos");
+  if (paires.length > MONTAGE_MAX.videos) throw erreur("30 vidéos au plus dans un montage");
+  if (paires.reduce((s, p) => s + p.b.size, 0) > MONTAGE_MAX.octets) throw erreur("vidéos trop lourdes : 150 Mo au plus en tout");
   if (duree > MONTAGE_MAX.secondes + 1) throw erreur("film trop long : 5 min au plus");
   const poster = posteur(workerUrl, fetchFn, signal);
   const depots = [];
-  for (const b of l) depots.push(await deposerVideo(b, poster));
-  const j = await lancer(poster, { action: "media_lancer", type: "monter", depots });
-  return { id: j.id, sorte: "monter", modele: "montage", plans: l.length, minutes: minutesEstimees("video", "", { sorte: "monter", duree }) };
+  for (const p of paires) depots.push(await deposerVideo(p.b, poster));
+  // Découpe par clip transmise seulement si au moins un clip est réellement raccourci (sinon montage simple comme avant).
+  const dec = paires.some((p) => p.d && ((+p.d.debut || 0) > 0.05 || p.d.fin != null))
+    ? paires.map((p) => (p.d ? { debut: Math.max(0, +p.d.debut || 0), fin: p.d.fin == null ? null : Math.max(0, +p.d.fin || 0) } : {}))
+    : undefined;
+  const j = await lancer(poster, { action: "media_lancer", type: "monter", depots, decoupes: dec });
+  return { id: j.id, sorte: "monter", modele: "montage", plans: paires.length, minutes: minutesEstimees("video", "", { sorte: "monter", duree }) };
 }
 
 /**

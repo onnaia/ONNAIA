@@ -21,7 +21,7 @@ import { md } from "./rendu-markdown.js";
 import { cur, cur0, idsImages, save } from "./sauvegarde-conversations.js";
 import { ouvrirStudio } from "./studio-integration.js";
 import { ouvrirDocument } from "./vocal-document.js";
-import { onnaiaMontageDispo } from "./medias-onnaia.js";
+import { onnaiaDecoupeDispo, onnaiaMontageDispo } from "./medias-onnaia.js";
 import { cfCaps, cfV } from "./moteur-ia.js";
 
 // ---------- 3.7 : MÉTIERS, OUTILS ET CRÉATIONS (panneau à droite + registre « Mes créations ») ----------
@@ -335,6 +335,30 @@ function retourPanneau() {
 
 // ---------- 3.9.1 : « Ajouter le son » et « Monter mes vidéos » ----------
 const sonOk = () => onnaiaMontageDispo(cfV, cfCaps); /* relais v20 : ajout du son et montage */
+const decoupeOk = () => onnaiaDecoupeDispo(cfV, cfCaps); /* relais v24 : découpe par plan au montage */
+/* Durées (s) des vidéos du film, mesurées à la demande puis gardées ; évite de recharger les blobs. */
+const DUR_FILM = new Map();
+/* Découpe choisie par plan du film en cours : id → {debut, fin} (s). Vidée à chaque nouveau montage. */
+const CUT_FILM = new Map();
+let mesureEnCours = false;
+async function mesurerDureesFilm() {
+  if (mesureEnCours || !CRF.montage) return;
+  const aMesurer = CRF.montage.filter((id) => !DUR_FILM.has(id));
+  if (!aMesurer.length) return;
+  mesureEnCours = true;
+  try {
+    for (const id of aMesurer) {
+      if (!CRF.montage || !CRF.montage.includes(id)) continue;
+      const x = elementCreation(id);
+      let d = 0;
+      try { const blob = x && (await blobCreation(x)); if (blob) d = await dureeVideo(blob); } catch {}
+      DUR_FILM.set(id, d || 0);
+    }
+  } finally {
+    mesureEnCours = false;
+  }
+  if (CRF.montage) listerCreations();
+}
 async function blobCreation(x, v = null) {
   const ver = v || (x && x.versions && x.versions[x.versions.length - 1]);
   try {
@@ -681,6 +705,7 @@ let CRF = { q: "", t: "", o: "recent", montage: null }; /* 3.9.0 : o = ordre ; 3
 export function ouvrirCreations() {
   fermerMenus && fermerMenus();
   CRF.montage = null;
+  CUT_FILM.clear();
   FR.hidden = false;
   /* 3.9.0 : un petit bouton « Trier » sous la recherche remplace la rangée de types */
   FR.innerHTML =
@@ -830,6 +855,24 @@ function listerMontage(z) {
     // 3.9.5 — vrai montage : « Ton film » montre les plans dans l'ordre, qu'on réordonne (↑/↓) ou retire (✕).
     const reg = (() => { try { return CR.registre(); } catch { return []; } })();
     const titre = (id) => { const x = reg.find((y) => y.id === id); return (x && x.titre) || "Vidéo"; };
+    // Découpe d'un plan (relais v24) : deux champs Début/Fin sous le plan, une fois sa durée mesurée.
+    const coupe = (id) => {
+      if (!decoupeOk()) return "";
+      if (!DUR_FILM.has(id)) return '<span class="cr-cut"><small class="cr-cut-d">mesure de la durée…</small></span>';
+      const d = DUR_FILM.get(id);
+      if (!(d > 0)) return "";
+      const c = CUT_FILM.get(id) || {};
+      const deb = Math.max(0, Math.min(+c.debut || 0, d));
+      const fin = c.fin == null ? d : Math.max(deb, Math.min(+c.fin, d));
+      const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+      return (
+        '<span class="cr-cut"><label class="cr-cut-l">Début <input type="number" class="cr-cut-i" data-crcdeb="' +
+        esc(id) + '" min="0" max="' + f1(d) + '" step="0.1" inputmode="decimal" value="' + f1(deb) +
+        '" aria-label="Début du plan (secondes)"></label><label class="cr-cut-l">Fin <input type="number" class="cr-cut-i" data-crcfin="' +
+        esc(id) + '" min="0" max="' + f1(d) + '" step="0.1" inputmode="decimal" value="' + f1(fin) +
+        '" aria-label="Fin du plan (secondes)"></label><small class="cr-cut-d">Plan : ' + f1(fin - deb) + ' s / ' + f1(d) + ' s</small></span>'
+      );
+    };
     const film = n
       ? '<div class="cr-film" aria-label="Ton film, dans l\'ordre">' +
         CRF.montage
@@ -855,14 +898,18 @@ function listerMontage(z) {
               esc(id) +
               '" aria-label="Retirer ce plan">' +
               ic("fermer", 15) +
-              "</button></span></div>",
+              "</button></span>" +
+              coupe(id) +
+              "</div>",
           )
           .join("") +
         "</div>"
       : "";
     mt.hidden = false;
     mt.innerHTML =
-      '<p class="note">Touche les vidéos ci-dessous <b>dans l\'ordre du film</b>, puis réordonne-les si besoin. Onnaïa les assemble avec un fondu entre chacune (5 min et 150 Mo au plus) ; tes vidéos d\'origine sont gardées. Tu pourras ajouter une musique au film terminé.</p>' +
+      '<p class="note">Touche les vidéos ci-dessous <b>dans l\'ordre du film</b>, puis réordonne-les si besoin.' +
+      (decoupeOk() && n ? " Tu peux aussi <b>découper</b> chaque plan (début et fin, en secondes)." : "") +
+      ' Onnaïa les assemble avec un fondu entre chacune (5 min et 150 Mo au plus) ; tes vidéos d\'origine sont gardées. Tu pourras ajouter une musique au film terminé.</p>' +
       film +
       '<div class="frrow cr-mt-a"><button type="button" class="b2 pri" data-a="crmonterok"' +
       (n < 2 ? " disabled" : "") +
@@ -901,6 +948,7 @@ function listerMontage(z) {
         .join("")
     : '<p class="note cr-vide">Aucune vidéo dans tes créations pour le moment.</p>';
   peindreVignettes(z);
+  if (decoupeOk()) mesurerDureesFilm(); // charge les durées des plans pour permettre la découpe
 }
 
 async function lancerMontage() {
@@ -912,13 +960,19 @@ async function lancerMontage() {
     const x = elementCreation(id),
       blob = x && (await blobCreation(x));
     if (!blob) return toast("« " + ((x && x.titre) || "Une vidéo") + " » n'est plus sur cet appareil");
-    items.push({ blob, titre: x.titre, duree: await dureeVideo(blob) });
+    const duree = DUR_FILM.has(id) ? DUR_FILM.get(id) : await dureeVideo(blob);
+    const c = (decoupeOk() && CUT_FILM.get(id)) || {};
+    const lim = duree > 0 ? duree : Infinity;
+    const debut = Math.max(0, Math.min(+c.debut || 0, lim));
+    const fin = c.fin == null ? null : Math.max(debut, Math.min(+c.fin, lim));
+    items.push({ blob, titre: x.titre, duree, debut, fin });
   }
-  const duree = items.reduce((s, x) => s + x.duree, 0),
+  const duree = items.reduce((s, x) => s + Math.max(0, (x.fin == null ? x.duree : x.fin) - (x.debut || 0)), 0),
     poids = items.reduce((s, x) => s + x.blob.size, 0);
   if (duree > 301) return toast("Film trop long : " + Math.round(duree / 60) + " min pour 5 min au plus");
   if (poids > 150e6) return toast("Vidéos trop lourdes : " + Math.round(poids / 1e6) + " Mo pour 150 Mo au plus");
   CRF.montage = null;
+  CUT_FILM.clear();
   FR.hidden = true;
   if (!document.querySelector("#v-chat.on")) view("chat");
   const c = cur();
@@ -960,8 +1014,8 @@ export function brancherPanneauCreations() {
     }
     const mo = e.target.closest('[data-a="crmonter"],[data-a="crmonterok"],[data-a="crmonterno"]');
     if (mo) {
-      if (mo.dataset.a === "crmonter") CRF.montage = [];
-      else if (mo.dataset.a === "crmonterno") CRF.montage = null;
+      if (mo.dataset.a === "crmonter") { CRF.montage = []; CUT_FILM.clear(); }
+      else if (mo.dataset.a === "crmonterno") { CRF.montage = null; CUT_FILM.clear(); }
       else {
         lancerMontage();
         return;
@@ -1008,5 +1062,20 @@ export function brancherPanneauCreations() {
       if (a.dataset.a === "crstudio") ouvrirStudio({ galerie: true });
       else ouvrirDocument("", { liste: true });
     }
+  });
+  // 3.9.5 — découpe d'un plan (début/fin en secondes), validée à la sortie du champ.
+  document.addEventListener("change", (e) => {
+    const inp = e.target.closest("[data-crcdeb],[data-crcfin]");
+    if (!inp || !CRF.montage) return;
+    const id = inp.dataset.crcdeb || inp.dataset.crcfin,
+      d = DUR_FILM.get(id) || 0;
+    if (!(d > 0)) return;
+    const c = CUT_FILM.get(id) || { debut: 0, fin: d };
+    if (c.fin == null) c.fin = d;
+    const v = Math.max(0, Math.min(parseFloat(inp.value) || 0, d));
+    if (inp.dataset.crcdeb != null) c.debut = Math.max(0, Math.min(v, c.fin - 0.3));
+    else c.fin = Math.min(d, Math.max(v, c.debut + 0.3));
+    CUT_FILM.set(id, c);
+    listerCreations();
   });
 }
