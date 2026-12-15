@@ -352,9 +352,23 @@ def ajouter_son(depot: str, prompt: str) -> bytes:
             _effacer_depots([depot])
 
 
+def _bornes_decoupe(decoupes, i, duree):
+    """Début/fin (s) de la découpe du clip i, bornés à sa durée. (0, duree) si absent ou invalide.
+    On garde au moins 0,3 s pour que le fondu soit possible."""
+    try:
+        c = (decoupes or [])[i] or {}
+        deb = max(0.0, min(float(c.get("debut") or 0), duree))
+        fin = duree if c.get("fin") is None else float(c.get("fin"))
+        fin = max(deb + 0.3, min(fin, duree))
+        return deb, fin
+    except Exception:
+        return 0.0, duree
+
+
 @app.function(image=image_ltx, volumes={DEPOTS: vol_depots}, cpu=8, memory=16384, timeout=3600)
-def monter(depots: list[str]) -> bytes:
-    """« Monter mes vidéos » : les vidéos dans l'ordre, au même format, fondu image et son entre chacune."""
+def monter(depots: list[str], decoupes: list | None = None) -> bytes:
+    """« Monter mes vidéos » : les vidéos dans l'ordre, au même format, fondu image et son entre chacune.
+    decoupes : liste parallèle à depots, chaque élément {debut, fin} en secondes découpe le clip (facultatif)."""
     t0 = time.perf_counter()
     vol_depots.reload()
     try:
@@ -369,16 +383,19 @@ def monter(depots: list[str]) -> bytes:
                 raise ValueError("choisis au moins 2 vidéos")
             if poids > MONTAGE_MO_MAX * 1_000_000:
                 raise ValueError(f"vidéos trop lourdes ({MONTAGE_MO_MAX} Mo au plus en tout)")
-            if sum(x["duree"] for x in infos) > MONTAGE_SECONDES_MAX + 1:
+            bornes = [_bornes_decoupe(decoupes, i, x["duree"]) for i, x in enumerate(infos)]
+            if sum(fin - deb for deb, fin in bornes) > MONTAGE_SECONDES_MAX + 1:
                 raise ValueError(f"film trop long ({MONTAGE_SECONDES_MAX // 60} min au plus)")
             # Format du film : celui de la 1re vidéo (portrait ou paysage), 720p, 24 images/s
             l, h = (720, 1280) if infos[0]["hauteur"] > infos[0]["largeur"] else (1280, 720)
             durees = []
-            for i, x in enumerate(infos):  # chaque vidéo mise au même format (bandes noires si besoin), avec un son
+            for i, x in enumerate(infos):  # chaque vidéo découpée au besoin, mise au même format (bandes noires si besoin), avec un son
+                deb, fin = bornes[i]
                 silence = [] if x["son"] else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
-                entree = ["-i", f"s{i}", *silence]
+                entree = (["-ss", f"{deb:.3f}"] if deb > 0.01 else []) + ["-i", f"s{i}", *silence]
                 cartes = ["-map", "0:v:0"] + (["-map", "0:a:0"] if x["son"] else ["-map", "1:a", "-shortest"])
-                _ffmpeg(*entree, *cartes, "-vf", f"scale={l}:{h}:force_original_aspect_ratio=decrease,"
+                limite = ["-t", f"{fin - deb:.3f}"] if fin - deb < x["duree"] - 0.05 else []
+                _ffmpeg(*entree, *cartes, *limite, "-vf", f"scale={l}:{h}:force_original_aspect_ratio=decrease,"
                         f"pad={l}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS},format=yuv420p",
                         "-af", "aresample=48000,aformat=channel_layouts=stereo", "-c:v", "libx264", "-crf", "18",
                         "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", f"n{i}.mp4", cwd=d)
@@ -551,7 +568,8 @@ def creer_api():
             depots = d.get("depots") or []
             if not isinstance(depots, list) or not 2 <= len(depots) <= MONTAGE_VIDEOS_MAX:
                 raise HTTPException(400, f"choisis de 2 à {MONTAGE_VIDEOS_MAX} vidéos")
-            appel = monter.spawn([depot_valide(x) for x in depots])
+            decoupes = d.get("decoupes") if isinstance(d.get("decoupes"), list) else None
+            appel = monter.spawn([depot_valide(x) for x in depots], decoupes)
         elif sorte == "musique":
             caption = str(d.get("caption") or d.get("prompt") or "").strip()
             if not caption:
@@ -581,7 +599,7 @@ def creer_api():
 
     @web.get("/")
     def sante():
-        return {"ok": True, "app": app.name, "video": "ltx-2.5", "son": True, "monter": True}
+        return {"ok": True, "app": app.name, "video": "ltx-2.5", "son": True, "monter": True, "decouper": True}
 
     return web
 
