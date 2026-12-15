@@ -1,860 +1,114 @@
-/**
- * ONNAÏA TOOLS - lire, analyser et créer des fichiers ; reconnaître une demande d’image ; recherche web.
- * Les bibliothèques externes ne sont chargées que si on en a besoin, en versions FIXES.
- * Si l'une d'elles ne se charge pas, seule la fonction concernée affiche une erreur.
- */
+const _={pdfjs:{url:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",worker:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",global:"pdfjsLib"},mammoth:{url:"https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js",global:"mammoth"},xlsx:{url:"https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",global:"XLSX"},tess:{url:"https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js",global:"Tesseract"},jspdf:{url:"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",global:"jspdf"},jszip:{url:"https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",global:"JSZip"}},$={};function F(r){const t=_[r];return t?globalThis[t.global]?Promise.resolve(globalThis[t.global]):($[r]||($[r]=new Promise((e,i)=>{const n=document.createElement("script");n.src=t.url,n.async=!0,n.onload=()=>globalThis[t.global]?e(globalThis[t.global]):i(new Error("Biblioth\xE8que "+r+" charg\xE9e mais inutilisable")),n.onerror=()=>{$[r]=null,i(new Error("Impossible de charger "+r+" (connexion ?)"))},document.head.appendChild(n)})),$[r]):Promise.reject(new Error("Biblioth\xE8que inconnue : "+r))}const P=r=>String(r).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['’]/g," ").replace(/\s+/g," ").trim(),Y=r=>String(r??"").replace(/\s+/g," ").replace(/\|/g,"\\|").trim();function B(r){const t=(r||[]).map(n=>n.map(Y)).filter(n=>n.some(Boolean));if(!t.length)return"";const e=Math.max(...t.map(n=>n.length));if(e===1)return t.map(n=>n[0]).join(`
+`);const i=n=>"| "+Array.from({length:e},(o,s)=>n[s]||"").join(" | ")+" |";return[i(t[0]),"| "+Array(e).fill("---").join(" | ")+" |",...t.slice(1).map(i)].join(`
+`)}function K(r){const t=new DOMParser().parseFromString(String(r||""),"text/html"),e=[],i=c=>[...c.childNodes].map(l=>{if(l.nodeType===3)return l.textContent.replace(/\s+/g," ");if(l.nodeType!==1)return"";const a=l.tagName.toLowerCase();if(a==="br")return`
+`;if(a==="img"||a==="script"||a==="style")return"";const p=i(l),m=p.match(/^(\s*)([\s\S]*?)(\s*)$/);if(!m[2])return p;if(a==="strong"||a==="b")return m[1]+"**"+m[2]+"**"+m[3];if(a==="em"||a==="i")return m[1]+"_"+m[2]+"_"+m[3];if(a==="a"){const u=l.getAttribute("href")||"";return/^https?:\/\//i.test(u)&&u!==m[2]?m[1]+"["+m[2]+"]("+u+")"+m[3]:p}return p}).join(""),n=c=>c.replace(/[ \t]+/g," ").replace(/ *\n */g,`
+`).trim(),o=(c,l,a)=>{const p=c.tagName==="OL";let m=0;for(const u of c.children){if(u.tagName!=="LI")continue;const h=u.cloneNode(!0);h.querySelectorAll("ul,ol").forEach(f=>f.remove());const b=n(i(h)).replace(/\n/g," ");b&&a.push("  ".repeat(l)+(p?++m+". ":"- ")+b);for(const f of u.querySelectorAll(":scope > ul, :scope > ol"))o(f,l+1,a)}return a},s=c=>{for(const l of c.children){const a=l.tagName.toLowerCase();if(/^h[1-6]$/.test(a)){const p=n(i(l)).replace(/\*\*/g,"").replace(/\n/g," ");p&&e.push("#".repeat(+a[1])+" "+p)}else if(a==="p"||a==="pre"||a==="blockquote"){const p=n(i(l));p&&e.push(a==="blockquote"?p.replace(/^/gm,"> "):p)}else if(a==="ul"||a==="ol"){const p=o(l,0,[]);p.length&&e.push(p.join(`
+`))}else if(a==="table"){const p=B([...l.rows].map(m=>[...m.cells].map(u=>n(i(u)))));p&&e.push(p)}else/^(img|script|style)$/.test(a)||s(l)}};return s(t.body),e.join(`
 
-// ---------- bibliothèques externes (versions figées) ----------
-const LIBS = {
-  pdfjs:  { url: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', worker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js', global: 'pdfjsLib' },
-  mammoth:{ url: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js', global: 'mammoth' },
-  xlsx:   { url: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', global: 'XLSX' },
-  tess:   { url: 'https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js', global: 'Tesseract' },
-  jspdf:  { url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', global: 'jspdf' },
-  jszip:  { url: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', global: 'JSZip' }
-};
-const pending = {};
+`)}function D(r,t={}){const e=[],i=a=>[...a.childNodes].map(p=>{if(p.nodeType===3)return p.textContent;if(p.nodeType!==1)return"";const m=p.localName;return m==="s"?" ".repeat(Math.min(8,+(p.getAttribute("text:c")||1))):m==="tab"?" ":m==="line-break"?`
+`:m==="note"||m==="annotation"||m==="bookmark-ref"?"":i(p)}).join(""),n=a=>a.replace(/[ \t]+/g," ").replace(/ *\n */g,`
+`).trim(),o=(a,p,m,u)=>{const h=a.getAttribute("text:style-name");h&&h in t&&(m=t[h]);let b=0;for(const f of a.children)if(!(f.localName!=="list-item"&&f.localName!=="list-header")){for(const d of f.children)if(d.localName==="list")o(d,p+1,m,u);else if(d.localName==="p"||d.localName==="h"){const w=n(i(d)).replace(/\n/g," ");w&&u.push("  ".repeat(p)+(m?++b+". ":"- ")+w)}}return u},s=a=>{const p=[],m=u=>{for(const h of u.children)h.localName==="table-row"?p.push([...h.children].filter(b=>b.localName==="table-cell").map(b=>[...b.children].map(f=>n(i(f))).filter(Boolean).join(" "))):/^table-(header-)?row(s|-group)$/.test(h.localName)&&m(h)};return m(a),B(p)},c=/(decls|^forms|^tracked-changes|^notes|^annotation|-source|^table-of-content|^alphabetical-index|^illustration-index)$/,l=a=>{for(const p of a.children){const m=p.localName;if(m==="h"){const u=n(i(p)).replace(/\n/g," ");u&&e.push("#".repeat(Math.min(6,Math.max(1,+(p.getAttribute("text:outline-level")||1))))+" "+u)}else if(m==="p"){const u=n(i(p));u&&e.push(u)}else if(m==="list"){const u=o(p,0,!1,[]);u.length&&e.push(u.join(`
+`))}else if(m==="table"){const u=s(p);u&&e.push(u)}else c.test(m)||l(p)}};return l(r),e}function ee(...r){const t={};for(const e of r)if(e)for(const i of e.getElementsByTagName("text:list-style")){const n=i.getAttribute("style:name"),o=[...i.children].find(s=>/^list-level-style-/.test(s.localName));n&&o&&(t[n]=o.localName==="list-level-style-number"&&!!(o.getAttribute("style:num-format")||!0))}return t}function te(r){const t=r.flat();if(!t.length)return"";const e=t.filter(o=>o.texte.length>20).map(o=>o.h).sort((o,s)=>o-s),i=e.length?e[Math.floor(e.length/2)]:10,n=[];for(const o of r){let s=null,c=[];const l=()=>{c.length&&n.push(c.join(`
+`)),c=[]};for(const a of o){let p=a.texte.replace(/^[•●▪■◦•]\s*/,"- ");const m=a.h/i,u=m>=1.15&&p.length<100&&!/^- /.test(p)&&/[A-Za-zÀ-ÿ]/.test(p)&&!/[.,;]$/.test(p),h=s?s.y-a.y:0;if(u){l(),n.push((m>=1.6?"# ":m>=1.3?"## ":"### ")+p),s=a;continue}s&&(h>Math.max(a.h,s.h)*1.75||/^(- |\d+[.)] )/.test(p)!==/^(- |\d+[.)] )/.test(c[c.length-1]||""))&&l(),c.push(p),s=a}l()}return n.join(`
 
-export function loadLib(name) {
-  const L = LIBS[name];
-  if (!L) return Promise.reject(new Error('Bibliothèque inconnue : ' + name));
-  if (globalThis[L.global]) return Promise.resolve(globalThis[L.global]);
-  if (pending[name]) return pending[name];
-  pending[name] = new Promise((ok, ko) => {
-    const s = document.createElement('script');
-    s.src = L.url;
-    s.async = true;
-    s.onload = () => (globalThis[L.global] ? ok(globalThis[L.global]) : ko(new Error('Bibliothèque ' + name + ' chargée mais inutilisable')));
-    s.onerror = () => { pending[name] = null; ko(new Error('Impossible de charger ' + name + ' (connexion ?)')); };
-    document.head.appendChild(s);
-  });
-  return pending[name];
-}
+`)}function ne(r){const t=[];let e=null;for(const i of r){if(!i||typeof i.str!="string")continue;const n=i.transform||[1,0,0,1,0,0],o=n[4],s=n[5],c=Math.abs(n[3])||i.height||10;(!e||Math.abs(s-e.y)>c*.5)&&(e&&t.push(e),e={texte:"",y:s,h:0,fin:o}),i.str&&(e.texte&&!/\s$/.test(e.texte)&&!/^\s/.test(i.str)&&o-e.fin>c*.15&&(e.texte+=" "),e.texte+=i.str,e.h=Math.max(e.h,i.str.trim()?c:0),e.fin=o+(i.width||0)),i.hasEOL&&(t.push(e),e=null)}return e&&t.push(e),t.map(i=>({...i,texte:i.texte.replace(/\s+/g," ").trim(),h:i.h||10})).filter(i=>i.texte)}async function ke(r,t=()=>{}){const e=(r.name.split(".").pop()||"").toLowerCase(),i=await r.arrayBuffer();if(e==="pdf"||r.type==="application/pdf"){t("Chargement du lecteur PDF\u2026");const n=await F("pdfjs");n.GlobalWorkerOptions.workerSrc=_.pdfjs.worker;const o=await n.getDocument({data:new Uint8Array(i)}).promise,s=Math.min(o.numPages,100),c=[];let l=0;for(let m=1;m<=s;m++){t("Lecture de la page "+m+"/"+s+"\u2026");const h=await(await o.getPage(m)).getTextContent(),b=ne(h.items);if(c.push(b),l+=b.reduce((f,d)=>f+d.texte.length+1,0),l>15e4)break}let a="";try{a=te(c)}catch{a=c.map(m=>m.map(u=>u.texte).join(`
+`)).join(`
 
-const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, ' ').replace(/\s+/g, ' ').trim();
+`)}let p=o.numPages>s||l>15e4;if(a.replace(/\s/g,"").length<40){t("PDF scann\xE9 : lecture du texte (OCR)\u2026");const m=await F("tess"),u=Math.min(o.numPages,3);let h="";for(let b=1;b<=u;b++){const f=await o.getPage(b),d=f.getViewport({scale:2}),w=document.createElement("canvas");w.width=d.width,w.height=d.height,await f.render({canvasContext:w.getContext("2d"),viewport:d}).promise;const y=await m.recognize(w,"fra+eng");h+=(y.data.text||"")+`
 
-// ---------- MARKDOWN : la structure du document (titres, listes, tableaux) est gardée pour que l'IA le comprenne mieux ----------
-const celluleMd = (c) => String(c == null ? '' : c).replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim();
-export function tableauMd(lignes) {
-  const L = (lignes || []).map((r) => r.map(celluleMd)).filter((r) => r.some(Boolean));
-  if (!L.length) return '';
-  const n = Math.max(...L.map((r) => r.length));
-  if (n === 1) return L.map((r) => r[0]).join('\n');            // une seule colonne : ce n'est pas vraiment un tableau
-  const ligne = (r) => '| ' + Array.from({ length: n }, (_, i) => r[i] || '').join(' | ') + ' |';
-  return [ligne(L[0]), '| ' + Array(n).fill('---').join(' | ') + ' |', ...L.slice(1).map(ligne)].join('\n');
-}
+`}a=h,p=o.numPages>3}return{text:a.trim(),trunc:p,src:"pdf",pages:o.numPages}}if(e==="docx"){t("Lecture du document Word\u2026");const n=await F("mammoth");let o="";try{const s=n.images&&n.images.imgElement?{convertImage:n.images.imgElement(()=>Promise.resolve({src:""}))}:{},c=await n.convertToHtml({arrayBuffer:i.slice(0)},s);o=K(c.value||"")}catch{o=""}return o.replace(/\s/g,"").length<3&&(o=((await n.extractRawText({arrayBuffer:i.slice(0)})).value||"").trim()),{text:o.trim(),trunc:!1,src:"docx"}}if(["pptx","odt","odp"].includes(e)){t(e==="pptx"?"Lecture de la pr\xE9sentation\u2026":"Lecture du document\u2026");const o=await(await F("jszip")).loadAsync(i),s=u=>new DOMParser().parseFromString(u,"application/xml");if(e==="pptx"){const u=Object.keys(o.files).filter(f=>/^ppt\/slides\/slide\d+\.xml$/.test(f)).sort((f,d)=>+f.match(/\d+/)[0]-+d.match(/\d+/)[0]),h=f=>[...f.getElementsByTagName("a:t")].map(d=>d.textContent).join("").replace(/\s+/g," ").trim();let b="";for(const[f,d]of u.entries()){const w=s(await o.file(d).async("string"));let y="";const L=[],C=x=>{const v=x.getElementsByTagName("p:ph")[0],E=v?v.getAttribute("type")||"body":"",z=[...x.getElementsByTagName("a:p")].map(T=>{const N=T.getElementsByTagName("a:pPr")[0];return{t:h(T),niv:+(N&&N.getAttribute("lvl")||0),puce:!!(N&&N.getElementsByTagName("a:buChar").length),num:!!(N&&N.getElementsByTagName("a:buAutoNum").length),sans:!!(N&&N.getElementsByTagName("a:buNone").length)}}).filter(T=>T.t);if(!z.length)return;if(/^(title|ctrTitle)$/.test(E)&&!y){y=z.map(T=>T.t).join(" ");return}let V=0;const Z=E==="body"||E==="obj"||z.some(T=>T.puce||T.num),Q=z.map(T=>(Z&&!T.sans?"  ".repeat(T.niv)+(T.num?++V+". ":"- "):"")+T.t);L.push(Q.join(`
+`))},M=x=>L.push(B([...x.getElementsByTagName("a:tr")].map(v=>[...v.getElementsByTagName("a:tc")].map(E=>[...E.getElementsByTagName("a:p")].map(h).filter(Boolean).join(" "))))),R=x=>{for(const v of x.children)if(v.tagName==="p:sp")C(v);else if(v.tagName==="p:graphicFrame"){const E=v.getElementsByTagName("a:tbl")[0];E&&M(E)}else v.tagName==="p:grpSp"&&R(v)},q=w.getElementsByTagName("p:spTree")[0];q&&R(q);const g=o.file(d.replace("slides/slide","notesSlides/notesSlide")),S=g?[...s(await g.async("string")).getElementsByTagName("a:t")].map(x=>x.textContent.trim()).filter(x=>x&&!/^\d+$/.test(x)).join(" "):"";b+="## Diapositive "+(f+1)+(y?" : "+y:"")+`
+`+L.filter(Boolean).join(`
 
-// HTML (Word converti par mammoth) -> Markdown
-export function htmlVersMd(html) {
-  const d = new DOMParser().parseFromString(String(html || ''), 'text/html');
-  const out = [];
-  const enLigne = (n) => [...n.childNodes].map((c) => {
-    if (c.nodeType === 3) return c.textContent.replace(/\s+/g, ' ');
-    if (c.nodeType !== 1) return '';
-    const tag = c.tagName.toLowerCase();
-    if (tag === 'br') return '\n';
-    if (tag === 'img' || tag === 'script' || tag === 'style') return '';
-    const x = enLigne(c), m = x.match(/^(\s*)([\s\S]*?)(\s*)$/);
-    if (!m[2]) return x;
-    if (tag === 'strong' || tag === 'b') return m[1] + '**' + m[2] + '**' + m[3];
-    if (tag === 'em' || tag === 'i') return m[1] + '_' + m[2] + '_' + m[3];
-    if (tag === 'a') { const h = c.getAttribute('href') || ''; return /^https?:\/\//i.test(h) && h !== m[2] ? m[1] + '[' + m[2] + '](' + h + ')' + m[3] : x; }
-    return x;
-  }).join('');
-  const propre = (t) => t.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
-  const liste = (l, prof, lignes) => {
-    const num = l.tagName === 'OL'; let k = 0;
-    for (const li of l.children) {
-      if (li.tagName !== 'LI') continue;
-      const copie = li.cloneNode(true); copie.querySelectorAll('ul,ol').forEach((x) => x.remove());
-      const t = propre(enLigne(copie)).replace(/\n/g, ' ');
-      if (t) lignes.push('  '.repeat(prof) + (num ? ++k + '. ' : '- ') + t);
-      for (const sous of li.querySelectorAll(':scope > ul, :scope > ol')) liste(sous, prof + 1, lignes);
-    }
-    return lignes;
-  };
-  const bloc = (n) => {
-    for (const c of n.children) {
-      const tag = c.tagName.toLowerCase();
-      if (/^h[1-6]$/.test(tag)) { const t = propre(enLigne(c)).replace(/\*\*/g, '').replace(/\n/g, ' '); if (t) out.push('#'.repeat(+tag[1]) + ' ' + t); }
-      else if (tag === 'p' || tag === 'pre' || tag === 'blockquote') { const t = propre(enLigne(c)); if (t) out.push(tag === 'blockquote' ? t.replace(/^/gm, '> ') : t); }
-      else if (tag === 'ul' || tag === 'ol') { const L = liste(c, 0, []); if (L.length) out.push(L.join('\n')); }
-      else if (tag === 'table') { const md = tableauMd([...c.rows].map((r) => [...r.cells].map((td) => propre(enLigne(td))))); if (md) out.push(md); }
-      else if (!/^(img|script|style)$/.test(tag)) bloc(c);
-    }
-  };
-  bloc(d.body);
-  return out.join('\n\n');
-}
+`)+(S?`
 
-// OpenDocument (.odt, .odp) -> Markdown. stylesListes : nom de style de liste -> true si numérotée
-function odfVersMd(racine, stylesListes = {}) {
-  const out = [];
-  const enLigne = (n) => [...n.childNodes].map((c) => {
-    if (c.nodeType === 3) return c.textContent;
-    if (c.nodeType !== 1) return '';
-    const l = c.localName;
-    if (l === 's') return ' '.repeat(Math.min(8, +(c.getAttribute('text:c') || 1)));
-    if (l === 'tab') return ' ';
-    if (l === 'line-break') return '\n';
-    if (l === 'note' || l === 'annotation' || l === 'bookmark-ref') return '';
-    return enLigne(c);
-  }).join('');
-  const propre = (t) => t.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
-  const liste = (l, prof, num, lignes) => {
-    const st = l.getAttribute('text:style-name'); if (st && st in stylesListes) num = stylesListes[st];
-    let k = 0;
-    for (const it of l.children) {
-      if (it.localName !== 'list-item' && it.localName !== 'list-header') continue;
-      for (const c of it.children) {
-        if (c.localName === 'list') liste(c, prof + 1, num, lignes);
-        else if (c.localName === 'p' || c.localName === 'h') { const t = propre(enLigne(c)).replace(/\n/g, ' '); if (t) lignes.push('  '.repeat(prof) + (num ? ++k + '. ' : '- ') + t); }
-      }
-    }
-    return lignes;
-  };
-  const tableau = (t) => {
-    const lignes = [];
-    const parcours = (n) => { for (const c of n.children) { if (c.localName === 'table-row') lignes.push([...c.children].filter((x) => x.localName === 'table-cell').map((x) => [...x.children].map((y) => propre(enLigne(y))).filter(Boolean).join(' '))); else if (/^table-(header-)?row(s|-group)$/.test(c.localName)) parcours(c); } };
-    parcours(t); return tableauMd(lignes);
-  };
-  const IGNORE = /(decls|^forms|^tracked-changes|^notes|^annotation|-source|^table-of-content|^alphabetical-index|^illustration-index)$/;
-  const bloc = (n) => {
-    for (const c of n.children) {
-      const l = c.localName;
-      if (l === 'h') { const t = propre(enLigne(c)).replace(/\n/g, ' '); if (t) out.push('#'.repeat(Math.min(6, Math.max(1, +(c.getAttribute('text:outline-level') || 1)))) + ' ' + t); }
-      else if (l === 'p') { const t = propre(enLigne(c)); if (t) out.push(t); }
-      else if (l === 'list') { const L = liste(c, 0, false, []); if (L.length) out.push(L.join('\n')); }
-      else if (l === 'table') { const md = tableau(c); if (md) out.push(md); }
-      else if (!IGNORE.test(l)) bloc(c);
-    }
-  };
-  bloc(racine);
-  return out;
-}
-function stylesDeListes(...docs) {
-  const m = {};
-  for (const d of docs) if (d) for (const st of d.getElementsByTagName('text:list-style')) { const n = st.getAttribute('style:name'); const premier = [...st.children].find((x) => /^list-level-style-/.test(x.localName)); if (n && premier) m[n] = premier.localName === 'list-level-style-number' && !!(premier.getAttribute('style:num-format') || '1'); }
-  return m;
-}
+Notes : `+S:"")+`
 
-// PDF : on reconstruit les lignes, les paragraphes et les titres (plus gros caractères) à partir des positions du texte
-function pdfVersMd(pages) {
-  const toutes = pages.flat(); if (!toutes.length) return '';
-  const tailles = toutes.filter((l) => l.texte.length > 20).map((l) => l.h).sort((a, b) => a - b);
-  const corps = tailles.length ? tailles[Math.floor(tailles.length / 2)] : 10;
-  const out = [];
-  for (const lignes of pages) {
-    let prec = null, para = [];
-    const vider = () => { if (para.length) out.push(para.join('\n')); para = []; };
-    for (const l of lignes) {
-      let t = l.texte.replace(/^[•●▪■◦•]\s*/, '- ');
-      const r = l.h / corps;
-      const titre = r >= 1.15 && t.length < 100 && !/^- /.test(t) && /[A-Za-zÀ-ÿ]/.test(t) && !/[.,;]$/.test(t);
-      const ecart = prec ? prec.y - l.y : 0;
-      if (titre) { vider(); out.push((r >= 1.6 ? '# ' : r >= 1.3 ? '## ' : '### ') + t); prec = l; continue; }
-      if (prec && (ecart > Math.max(l.h, prec.h) * 1.75 || /^(- |\d+[.)] )/.test(t) !== /^(- |\d+[.)] )/.test(para[para.length - 1] || ''))) vider();
-      para.push(t); prec = l;
-    }
-    vider();
-  }
-  return out.join('\n\n');
-}
-function lignesPdf(items) {
-  const lignes = []; let cur = null;
-  for (const it of items) {
-    if (!it || typeof it.str !== 'string') continue;
-    const tr = it.transform || [1, 0, 0, 1, 0, 0], x = tr[4], y = tr[5], h = Math.abs(tr[3]) || it.height || 10;
-    if (!cur || Math.abs(y - cur.y) > h * 0.5) { if (cur) lignes.push(cur); cur = { texte: '', y, h: 0, fin: x }; }
-    if (it.str) {
-      if (cur.texte && !/\s$/.test(cur.texte) && !/^\s/.test(it.str) && x - cur.fin > h * 0.15) cur.texte += ' ';
-      cur.texte += it.str; cur.h = Math.max(cur.h, it.str.trim() ? h : 0); cur.fin = x + (it.width || 0);
-    }
-    if (it.hasEOL) { lignes.push(cur); cur = null; }
-  }
-  if (cur) lignes.push(cur);
-  return lignes.map((l) => ({ ...l, texte: l.texte.replace(/\s+/g, ' ').trim(), h: l.h || 10 })).filter((l) => l.texte);
-}
+`}return{text:b.trim(),trunc:!1,src:"pptx",pages:u.length}}const c=o.file("content.xml");if(!c)throw new Error("document illisible");const l=s(await c.async("string")),a=o.file("styles.xml"),p=ee(l,a?s(await a.async("string")):null);if(e==="odp"){const u=[...l.getElementsByTagName("draw:page")];let h="";return u.forEach((b,f)=>{let d="";for(const y of b.getElementsByTagName("draw:frame"))if(y.getAttribute("presentation:class")==="title"){d=D(y,p).join(" ").replace(/^#+ /,""),y.parentNode.removeChild(y);break}const w=D(b,p).map(y=>/^(#|- |\d+\. |\|)/.test(y)||y.includes(`
+`)?y:"- "+y);h+="## Diapositive "+(f+1)+(d?" : "+d:"")+`
+`+w.join(`
+`)+`
 
-// ---------- LIRE : PDF, Word, Excel ----------
-export async function readDoc(f, onProgress = () => {}) {
-  const ext = (f.name.split('.').pop() || '').toLowerCase();
-  const buf = await f.arrayBuffer();
-  if (ext === 'pdf' || f.type === 'application/pdf') {
-    onProgress('Chargement du lecteur PDF…');
-    const pdfjs = await loadLib('pdfjs');
-    pdfjs.GlobalWorkerOptions.workerSrc = LIBS.pdfjs.worker;
-    const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
-    const n = Math.min(doc.numPages, 100);
-    const pages = []; let taille = 0;
-    for (let i = 1; i <= n; i++) {
-      onProgress('Lecture de la page ' + i + '/' + n + '…');
-      const pg = await doc.getPage(i);
-      const tc = await pg.getTextContent();
-      const L = lignesPdf(tc.items); pages.push(L);
-      taille += L.reduce((a, l) => a + l.texte.length + 1, 0);
-      if (taille > 150000) break;
-    }
-    let out = '';
-    try { out = pdfVersMd(pages); } catch { out = pages.map((L) => L.map((l) => l.texte).join('\n')).join('\n\n'); }
-    let trunc = doc.numPages > n || taille > 150000;
-    if (out.replace(/\s/g, '').length < 40) {
-      // PDF scanné : le texte est une image, on le lit par OCR (3 premières pages)
-      onProgress('PDF scanné : lecture du texte (OCR)…');
-      const tess = await loadLib('tess');
-      const pages = Math.min(doc.numPages, 3);
-      let t = '';
-      for (let i = 1; i <= pages; i++) {
-        const pg = await doc.getPage(i);
-        const vp = pg.getViewport({ scale: 2 });
-        const cv = document.createElement('canvas');
-        cv.width = vp.width; cv.height = vp.height;
-        await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-        const r = await tess.recognize(cv, 'fra+eng');
-        t += (r.data.text || '') + '\n\n';
-      }
-      out = t;
-      trunc = doc.numPages > 3;
-    }
-    return { text: out.trim(), trunc, src: 'pdf', pages: doc.numPages };
-  }
-  if (ext === 'docx') {
-    onProgress('Lecture du document Word…');
-    const mm = await loadLib('mammoth');
-    let md = '';
-    try {
-      const sansImages = mm.images && mm.images.imgElement ? { convertImage: mm.images.imgElement(() => Promise.resolve({ src: '' })) } : {};
-      const r = await mm.convertToHtml({ arrayBuffer: buf.slice(0) }, sansImages);
-      md = htmlVersMd(r.value || '');
-    } catch { md = ''; }
-    if (md.replace(/\s/g, '').length < 3) { const r = await mm.extractRawText({ arrayBuffer: buf.slice(0) }); md = (r.value || '').trim(); }
-    return { text: md.trim(), trunc: false, src: 'docx' };
-  }
-  // PowerPoint (.pptx) et OpenDocument (.odt, .odp) : ce sont des archives ZIP de XML, lues sur l'appareil avec JSZip.
-  if (['pptx', 'odt', 'odp'].includes(ext)) {
-    onProgress(ext === 'pptx' ? 'Lecture de la présentation…' : 'Lecture du document…');
-    const JSZip = await loadLib('jszip');
-    const zip = await JSZip.loadAsync(buf);
-    const xml = (s) => new DOMParser().parseFromString(s, 'application/xml');
-    if (ext === 'pptx') {
-      const diapos = Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f)).sort((a, b) => +a.match(/\d+/)[0] - +b.match(/\d+/)[0]);
-      const texteP = (p) => [...p.getElementsByTagName('a:t')].map((x) => x.textContent).join('').replace(/\s+/g, ' ').trim();
-      let out = '';
-      for (const [i, f] of diapos.entries()) {
-        const d = xml(await zip.file(f).async('string'));
-        let titre = ''; const lignes = [];
-        const forme = (sp) => {
-          const ph = sp.getElementsByTagName('p:ph')[0], type = ph ? ph.getAttribute('type') || 'body' : '';
-          const paras = [...sp.getElementsByTagName('a:p')].map((p) => { const pPr = p.getElementsByTagName('a:pPr')[0]; return { t: texteP(p), niv: +(pPr && pPr.getAttribute('lvl') || 0), puce: !!(pPr && pPr.getElementsByTagName('a:buChar').length), num: !!(pPr && pPr.getElementsByTagName('a:buAutoNum').length), sans: !!(pPr && pPr.getElementsByTagName('a:buNone').length) }; }).filter((p) => p.t);
-          if (!paras.length) return;
-          if (/^(title|ctrTitle)$/.test(type) && !titre) { titre = paras.map((p) => p.t).join(' '); return; }
-          let k = 0;
-          const enListe = (type === 'body' || type === 'obj') || paras.some((p) => p.puce || p.num);
-          const bloc = paras.map((p) => (enListe && !p.sans ? '  '.repeat(p.niv) + (p.num ? ++k + '. ' : '- ') : '') + p.t);
-          lignes.push(bloc.join('\n'));
-        };
-        const tableau = (tbl) => lignes.push(tableauMd([...tbl.getElementsByTagName('a:tr')].map((tr) => [...tr.getElementsByTagName('a:tc')].map((tc) => [...tc.getElementsByTagName('a:p')].map(texteP).filter(Boolean).join(' ')))));
-        const parcours = (n) => { for (const c of n.children) { if (c.tagName === 'p:sp') forme(c); else if (c.tagName === 'p:graphicFrame') { const t = c.getElementsByTagName('a:tbl')[0]; if (t) tableau(t); } else if (c.tagName === 'p:grpSp') parcours(c); } };
-        const arbre = d.getElementsByTagName('p:spTree')[0]; if (arbre) parcours(arbre);
-        const notes = zip.file(f.replace('slides/slide', 'notesSlides/notesSlide'));
-        const n = notes ? [...xml(await notes.async('string')).getElementsByTagName('a:t')].map((x) => x.textContent.trim()).filter((x) => x && !/^\d+$/.test(x)).join(' ') : '';
-        out += '## Diapositive ' + (i + 1) + (titre ? ' : ' + titre : '') + '\n' + lignes.filter(Boolean).join('\n\n') + (n ? '\n\nNotes : ' + n : '') + '\n\n';
-      }
-      return { text: out.trim(), trunc: false, src: 'pptx', pages: diapos.length };
-    }
-    const contenu = zip.file('content.xml');
-    if (!contenu) throw new Error('document illisible');
-    const dc = xml(await contenu.async('string')), fs = zip.file('styles.xml');
-    const listes = stylesDeListes(dc, fs ? xml(await fs.async('string')) : null);
-    if (ext === 'odp') {
-      const pages = [...dc.getElementsByTagName('draw:page')]; let out = '';
-      pages.forEach((pg, i) => {
-        let titre = '';
-        for (const fr of pg.getElementsByTagName('draw:frame')) if (fr.getAttribute('presentation:class') === 'title') { titre = odfVersMd(fr, listes).join(' ').replace(/^#+ /, ''); fr.parentNode.removeChild(fr); break; }
-        const corps = odfVersMd(pg, listes).map((b) => (/^(#|- |\d+\. |\|)/.test(b) || b.includes('\n') ? b : '- ' + b));
-        out += '## Diapositive ' + (i + 1) + (titre ? ' : ' + titre : '') + '\n' + corps.join('\n') + '\n\n';
-      });
-      return { text: out.trim(), trunc: false, src: 'odp', pages: pages.length };
-    }
-    const corps = dc.getElementsByTagName('office:text')[0] || dc.documentElement;
-    return { text: odfVersMd(corps, listes).join('\n\n'), trunc: false, src: ext };
-  }
-  if (['xlsx', 'xls', 'ods'].includes(ext)) {
-    onProgress('Lecture du tableur…');
-    const X = await loadLib('xlsx');
-    const wb = X.read(buf, { type: 'array' });
-    let out = '';
-    for (const name of wb.SheetNames.slice(0, 3)) {
-      const rows = X.utils.sheet_to_csv(wb.Sheets[name]).split('\n');
-      out += '## Feuille : ' + name + '\n' + rows.slice(0, 200).join('\n') + (rows.length > 200 ? '\n… (' + (rows.length - 200) + ' lignes de plus)' : '') + '\n\n';
-    }
-    return { text: out.trim(), trunc: wb.SheetNames.length > 3, src: 'xlsx' };
-  }
-  throw new Error('Format non pris en charge');
-}
+`}),{text:h.trim(),trunc:!1,src:"odp",pages:u.length}}const m=l.getElementsByTagName("office:text")[0]||l.documentElement;return{text:D(m,p).join(`
 
-/** Lecture du texte d'une image, directement sur le téléphone (0 crédit). */
-export async function ocrImage(src, onProgress = () => {}) {
-  const tess = await loadLib('tess');
-  const r = await tess.recognize(src, 'fra+eng', {
-    logger: m => { if (m && m.status) onProgress(m.status + (m.progress ? ' ' + Math.round(m.progress * 100) + '%' : '')); }
-  });
-  return (r.data.text || '').trim();
-}
+`),trunc:!1,src:e}}if(["xlsx","xls","ods"].includes(e)){t("Lecture du tableur\u2026");const n=await F("xlsx"),o=n.read(i,{type:"array"});let s="";for(const c of o.SheetNames.slice(0,3)){const l=n.utils.sheet_to_csv(o.Sheets[c]).split(`
+`);s+="## Feuille : "+c+`
+`+l.slice(0,200).join(`
+`)+(l.length>200?`
+\u2026 (`+(l.length-200)+" lignes de plus)":"")+`
 
-// ---------- ANALYSER : proposition locale (0 crédit) ----------
-const CODE_EXT = { js: 'JavaScript', mjs: 'JavaScript', ts: 'TypeScript', jsx: 'JavaScript (React)', tsx: 'TypeScript (React)', py: 'Python', java: 'Java', c: 'C', h: 'C', cpp: 'C++', cs: 'C#', go: 'Go', rs: 'Rust', php: 'PHP', rb: 'Ruby', sh: 'Shell', sql: 'SQL', html: 'HTML', htm: 'HTML', css: 'CSS' };
-const DATA_EXT = ['csv', 'tsv', 'json', 'jsonl', 'xlsx', 'xls', 'ods', 'yml', 'yaml', 'xml'];
-const EN = /\b(the|and|of|to|is|are|with|for|that|this|from|you|your|have|will|not)\b/gi;
-const FR = /\b(le|la|les|des|et|est|une|un|pour|que|dans|avec|pas|sur|vous|nous|qui|sont)\b/gi;
+`}return{text:s.trim(),trunc:o.SheetNames.length>3,src:"xlsx"}}throw new Error("Format non pris en charge")}async function Ne(r,t=()=>{}){return((await(await F("tess")).recognize(r,"fra+eng",{logger:n=>{n&&n.status&&t(n.status+(n.progress?" "+Math.round(n.progress*100)+"%":""))}})).data.text||"").trim()}const se={js:"JavaScript",mjs:"JavaScript",ts:"TypeScript",jsx:"JavaScript (React)",tsx:"TypeScript (React)",py:"Python",java:"Java",c:"C",h:"C",cpp:"C++",cs:"C#",go:"Go",rs:"Rust",php:"PHP",rb:"Ruby",sh:"Shell",sql:"SQL",html:"HTML",htm:"HTML",css:"CSS"},re=["csv","tsv","json","jsonl","xlsx","xls","ods","yml","yaml","xml"],ae=/\b(the|and|of|to|is|are|with|for|that|this|from|you|your|have|will|not)\b/gi,oe=/\b(le|la|les|des|et|est|une|un|pour|que|dans|avec|pas|sur|vous|nous|qui|sont)\b/gi;function Ce(r){if(r.kind==="video")return{type:"video",label:"une vid\xE9o"+(r.duree?" de "+Math.max(1,Math.round(r.duree/60))+" min":""),best:0,actions:[{id:"resume",label:"R\xE9sumer la vid\xE9o",prompt:"R\xE9sume cette vid\xE9o : ce qu'on y voit et ce qui s'y dit, en quelques points cl\xE9s."},{id:"decrire",label:"D\xE9crire ce qu'on voit",prompt:"D\xE9cris pr\xE9cis\xE9ment ce qu'on voit dans cette vid\xE9o, sc\xE8ne par sc\xE8ne."},...r.text?[{id:"transcription",label:"Afficher la transcription (d\xE9j\xE0 faite)",local:!0}]:[]]};if(r.src==="audio")return{type:"audio",label:"un enregistrement audio transcrit",best:0,actions:[{id:"resume",label:"R\xE9sumer",prompt:"R\xE9sume cet enregistrement en points cl\xE9s."},{id:"actions",label:"D\xE9cisions et t\xE2ches \xE0 retenir",prompt:"Liste les d\xE9cisions prises, les t\xE2ches \xE0 faire (avec qui et quand si c'est dit) et les points importants de cet enregistrement."},{id:"transcription",label:"Afficher la transcription",local:!0},{id:"proof",label:"Remettre au propre (ponctuation, paragraphes)",prompt:"Remets cette transcription au propre : ponctuation, paragraphes, sans changer le sens ni rien ajouter."}]};if(r.kind==="image")return{type:"image",label:"une image",best:0,actions:[{id:"describe",label:"D\xE9crire l'image",prompt:"D\xE9cris pr\xE9cis\xE9ment cette image, puis indique ce qu'elle montre d'important.",intent:"general"},{id:"ocr",label:"Lire le texte de l'image (sur le t\xE9l\xE9phone, gratuit)",local:!0},{id:"retouche",label:"Transformer l'image avec l'IA (d\xE9cris le changement)",local:!0},{id:"explain",label:"Expliquer ce que montre l'image",prompt:"Explique ce que montre cette image et son contexte probable.",intent:"general"}]};const t=(r.name.split(".").pop()||"").toLowerCase(),e=r.text||"",i=se[t],n=(e.match(ae)||[]).length,o=(e.match(oe)||[]).length,s=e.split(`
+`).slice(0,5).filter(p=>(p.match(/[,;\t]/g)||[]).length>=2).length>=3;let c,l,a;return i||/\b(function|const|let|var|def|class|import|return)\b/.test(e)&&/[{};]/.test(e)?(c="code",l="du code"+(i?" "+i:""),a=[{id:"explain",label:"Expliquer ce code",prompt:"Explique ce code simplement, puis signale les erreurs ou probl\xE8mes possibles.",intent:"code"},{id:"fix",label:"Trouver les bugs et corriger",prompt:"Trouve les bugs ou probl\xE8mes de ce code et propose une version corrig\xE9e.",intent:"code"},{id:"doc",label:"Ajouter des commentaires",prompt:"R\xE9\xE9cris ce code avec des commentaires clairs en fran\xE7ais.",intent:"code"}]):re.includes(t)||r.src==="xlsx"||s?(c="data",l="un tableau de donn\xE9es",a=[{id:"analyse",label:"Analyser les donn\xE9es",prompt:"Analyse ces donn\xE9es : d\xE9cris leur structure, les points marquants et les anomalies \xE9ventuelles.",intent:"long"},{id:"summary",label:"R\xE9sumer",prompt:"R\xE9sume le contenu de ces donn\xE9es en quelques points cl\xE9s.",intent:"long"}]):n>12&&n>o*1.5?(c="foreign",l="un texte en anglais",a=[{id:"translate",label:"Traduire en fran\xE7ais",prompt:"Traduis ce texte en fran\xE7ais.",intent:"translation"},{id:"summary",label:"R\xE9sumer en fran\xE7ais",prompt:"R\xE9sume ce texte en fran\xE7ais en points cl\xE9s.",intent:"long"}]):e.length>6e3?(c="long",l="un long texte",a=[{id:"summary",label:"R\xE9sumer",prompt:"R\xE9sume ce document en points cl\xE9s.",intent:"long"},{id:"keys",label:"Extraire les informations importantes",prompt:"Extrais les informations, dates, noms et chiffres importants de ce document.",intent:"long"},{id:"proof",label:"Corriger l'orthographe",prompt:"Corrige l'orthographe et la grammaire de ce texte et indique les corrections.",intent:"general"}]):(c="text",l="un texte",a=[{id:"summary",label:"R\xE9sumer",prompt:"R\xE9sume ce texte en points cl\xE9s.",intent:"long"},{id:"proof",label:"Corriger l'orthographe",prompt:"Corrige l'orthographe et la grammaire de ce texte et indique les corrections.",intent:"general"},{id:"reformulate",label:"Reformuler plus clairement",prompt:"Reformule ce texte de fa\xE7on plus claire et plus concise.",intent:"general"}]),{type:c,label:l+" ("+e.length+" caract\xE8res)",actions:a,best:0}}function O(r){const t=String(r).split(`
+`),e=[];let i=[];const n=()=>{i.length>=2&&e.push(i),i=[]};for(const o of t)/^\s*\|.*\|\s*$/.test(o)?i.push(o):n();return n(),e.map(o=>o.filter(s=>!/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(s)).map(s=>s.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim())))}function A(r){const t=String(r).match(/```(\w*)\n([\s\S]*?)```/);return t?{lang:(t[1]||"").toLowerCase(),code:t[2].replace(/\n$/,"")}:null}function U(r){const t=String(r).trim();try{return JSON.stringify(JSON.parse(t),null,2)}catch{}const e=A(r);if(e&&(e.lang==="json"||e.code.trim().startsWith("{")||e.code.trim().startsWith("[")))try{return JSON.stringify(JSON.parse(e.code),null,2)}catch{}return null}const j=r=>String(r).replace(/```\w*\n?([\s\S]*?)```/g,"$1").replace(/^#{1,6}\s*/gm,"").replace(/\*\*([^*]+)\*\*/g,"$1").replace(/(^|[^*])\*([^*\n]+)\*/g,"$1$2").replace(/`([^`]+)`/g,"$1").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g,"$1 ($2)"),J={javascript:"js",js:"js",typescript:"ts",ts:"ts",python:"py",py:"py",html:"html",css:"css",sql:"sql",json:"json",bash:"sh",sh:"sh",java:"java",c:"c",cpp:"cpp",csharp:"cs",cs:"cs",go:"go",rust:"rs",php:"php",ruby:"rb",yaml:"yml",xml:"xml",markdown:"md"};function Me(r){const t=[{fmt:"txt",label:"Texte (.txt)"},{fmt:"md",label:"Markdown (.md)"},{fmt:"pdf",label:"PDF (.pdf)"},{fmt:"docx",label:"Word (.docx)"}];O(r).length&&(t.push({fmt:"csv",label:"Tableau CSV (.csv)"}),t.push({fmt:"xlsx",label:"Excel (.xlsx)"})),U(r)&&t.push({fmt:"json",label:"JSON (.json)"});const e=A(r);return e&&t.push({fmt:"code",label:"Fichier de code (."+(J[e.lang]||"txt")+")"}),t.push({fmt:"html",label:"Page web (.html)"},{fmt:"odt",label:"OpenDocument (.odt)"},{fmt:"pptx",label:"PowerPoint (.pptx)"}),O(r).length&&t.push({fmt:"ods",label:"Tableur OpenDocument (.ods)"}),t}const le=r=>P(r).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,30)||"onnaia",H=()=>new Date().toISOString().slice(0,10),k=r=>String(r).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"),ie=r=>String(r).replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/…/g,"...").replace(/[–—]/g,"-").replace(/\u00a0/g," ").replace(/[^\x09\x0a\x20-\x7e\u00a1-\u00ff]/g,"");async function ce(r){const t=await F("jspdf"),e=new t.jsPDF({unit:"pt",format:"a4"}),i=e.internal.pageSize.getWidth(),n=e.internal.pageSize.getHeight(),o=48;let s=o;const c=(l,a,p)=>{e.setFont("helvetica",p?"bold":"normal"),e.setFontSize(a);for(const m of e.splitTextToSize(ie(l),i-2*o))s>n-o&&(e.addPage(),s=o),e.text(m,o,s),s+=a*1.35};for(const l of String(r).replace(/```\w*\n?/g,"").split(`
+`)){if(/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(l))continue;const a=l.match(/^(#{1,6})\s*(.*)$/);a?(s+=4,c(j(a[2]),a[1].length===1?17:14,!0),s+=2):l.trim()===""?s+=8:c(j(l.replace(/^\s*\|/,"").replace(/\|\s*$/,"").replace(/\|/g,"  |  ")),11,!1)}return e.output("blob")}async function pe(r){const t=await F("jszip"),e=a=>String(a).split(/\*\*/).map((p,m)=>p?"<w:r>"+(m%2?"<w:rPr><w:b/></w:rPr>":"")+'<w:t xml:space="preserve">'+k(p)+"</w:t></w:r>":"").join(""),i=(a,p={})=>"<w:p>"+(p.size||p.bold?'<w:pPr><w:spacing w:before="120" w:after="60"/></w:pPr>':"")+(p.size?'<w:r><w:rPr><w:b/><w:sz w:val="'+p.size+'"/></w:rPr><w:t xml:space="preserve">'+k(a)+"</w:t></w:r>":e(a))+"</w:p>",n=["top","left","bottom","right","insideH","insideV"].map(a=>"<w:"+a+' w:val="single" w:sz="4" w:space="0" w:color="999999"/>').join(""),o=a=>"<w:tbl><w:tblPr><w:tblBorders>"+n+"</w:tblBorders></w:tblPr>"+a.map((p,m)=>"<w:tr>"+p.map(u=>"<w:tc><w:p>"+(m===0?'<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">'+k(j(u))+"</w:t></w:r>":e(j(u)))+"</w:p></w:tc>").join("")+"</w:tr>").join("")+"</w:tbl><w:p/>",s=String(r).replace(/```\w*\n?/g,"").split(`
+`);let c="";for(let a=0;a<s.length;){if(/^\s*\|.*\|\s*$/.test(s[a])){let m=a;for(;m<s.length&&/^\s*\|.*\|\s*$/.test(s[m]);)m++;const u=s.slice(a,m).filter(h=>!/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(h)).map(h=>h.trim().replace(/^\||\|$/g,"").split("|").map(b=>b.trim()));c+=o(u),a=m;continue}const p=s[a].match(/^(#{1,6})\s*(.*)$/);p?c+=i(j(p[2]),{size:p[1].length===1?36:28}):s[a].trim()===""?c+="<w:p/>":c+=i(s[a].replace(/^\s*[-*]\s+/,"\u2022 ").replace(/`/g,"")),a++}const l=new t;return l.file("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),l.file("_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),l.file("word/document.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+c+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>'),l.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"})}const $e={docx:{ext:"docx",label:"Word"},pdf:{ext:"pdf",label:"PDF"},xlsx:{ext:"xlsx",label:"Excel"},csv:{ext:"csv",label:"CSV"},txt:{ext:"txt",label:"Texte"},md:{ext:"md",label:"Markdown"},json:{ext:"json",label:"JSON"},html:{ext:"html",label:"Page web (HTML)"},odt:{ext:"odt",label:"OpenDocument texte"},ods:{ext:"ods",label:"OpenDocument tableur"},pptx:{ext:"pptx",label:"PowerPoint"},srt:{ext:"srt",label:"Sous-titres"},xml:{ext:"xml",label:"XML"},rtf:{ext:"rtf",label:"RTF"}},W=[[/\b(?:word|world|wrod|worde|docx?|\.docx?)\b/,"docx"],[/\b(?:pdf|\.pdf)\b/,"pdf"],[/\b(?:excel|exel|excell|exell|xlsx|xls|\.xlsx)\b/,"xlsx"],[/\b(?:csv|\.csv)\b/,"csv"],[/\b(?:txt|\.txt|texte brut|fichier texte)\b/,"txt"],[/\b(?:markdown|\.md|md)\b/,"md"],[/\b(?:json|\.json)\b/,"json"],[/\b(?:html|\.html|page web)\b/,"html"],[/\b(?:odt|\.odt|libreoffice writer|opendocument texte|open ?office texte)\b/,"odt"],[/\b(?:ods|\.ods|libreoffice calc|opendocument tableur)\b/,"ods"],[/\b(?:powerpoint|power point|powerpoin|power-point|pptx?|\.pptx|diaporama)\b/,"pptx"],[/\b(?:srt|\.srt|fichier de sous[- ]titres|sous[- ]titres)\b/,"srt"],[/\b(?:xml|\.xml)\b/,"xml"],[/\b(?:rtf|\.rtf)\b/,"rtf"]],me=/\b(mp3|wav|m4a|mp4|mov|avi|gif|psd|ai|svg|dwg|epub|mobi|zip|rar|7z|exe|apk|ics|vcf|key|pages|numbers|odp)\b/;function Ae(r){const t=P(r);if(!t||t.length>600||/\b(image|photo|dessin|illustration|logo|video|musique|chanson)\b/.test(t)&&!/\b(fichier|document|tableau|convert|export)/.test(t)||!/\b(convert\w*|transform\w*|export\w*|enregistr\w*|sauvegard\w*|telecharg\w*|donne|donnes|donnez|donner|faire|obtenir|recuperer|avoir|fais|fait|faites|fai|cree|creer|creez|genere|generer|generez|prepare|preparer|envoie|envoyer|redige|rediger|met|mets|mettre|passe|passer|sors|sortir|produis|fabrique|veux|voudrais|aimerais|besoin)\b/.test(t))return null;const i=c=>c.source.replace(/^\\b\(\?:/,"").replace(/\)\\b$/,""),n=c=>new RegExp("\\b(?:en|au format|format|vers|sous forme (?:de|d))(?: (?:un|une))?(?: (?:fichier|document|tableur|tableau|version|feuille|page|presentation))?(?: (?:de type|au format|format))? (?:"+c+")\\b","g");let o=null;for(const[c,l]of W)for(const a of t.matchAll(n(i(c))))(!o||a.index>o.i)&&(o={i:a.index,fmt:l});if(o)return{fmt:o.fmt};for(const[c,l]of W)if(new RegExp("\\b(?:un|une)(?: (?:fichier|document|tableur|tableau|version|export|doc|presentation|feuille|page))? (?:"+i(c)+")\\b").test(t))return{fmt:l};const s=t.match(new RegExp("\\b(?:en|au format|vers|(?:un|une) (?:fichier|document))(?: (?:de type|au format|en))? "+me.source));return s?{inconnu:s[1]}:null}function Re(r){let t=String(r||"").replace(/\r/g,"").trim();const e=t.split(/\n{2,}/);for(e.length>1&&e[0].length<220&&!/^\s*(#|\||[-*] |\d+[.)] |```)/.test(e[0])&&/(^|\s)(voici|voil[aà]|bien s[uû]r|d'accord|ok|parfait|avec plaisir|je te propose|ci-dessous|ci-apr[eè]s)|:\s*$/i.test(e[0])&&e.shift();e.length>1;){const n=e[e.length-1];if(n.length<260&&!/^\s*(#|\||```)/.test(n)&&/(n'h[ée]site|j'esp[eè]re|si tu (veux|souhaites|as besoin)|souhaites-tu|veux-tu|tu peux (maintenant|le|la|les)|bonne (lecture|journ[ée]e)|dis-moi|n'oublie)/i.test(n))e.pop();else break}t=e.join(`
 
-export function analyzeDoc(pf) {
-  if (pf.kind === 'video') {
-    return { type: 'video', label: 'une vidéo' + (pf.duree ? ' de ' + Math.max(1, Math.round(pf.duree / 60)) + ' min' : ''), best: 0, actions: [
-      { id: 'resume', label: 'Résumer la vidéo', prompt: 'Résume cette vidéo : ce qu\'on y voit et ce qui s\'y dit, en quelques points clés.' },
-      { id: 'decrire', label: 'Décrire ce qu\'on voit', prompt: 'Décris précisément ce qu\'on voit dans cette vidéo, scène par scène.' },
-      ...(pf.text ? [{ id: 'transcription', label: 'Afficher la transcription (déjà faite)', local: true }] : [])
-    ] };
-  }
-  if (pf.src === 'audio') {
-    return { type: 'audio', label: 'un enregistrement audio transcrit', best: 0, actions: [
-      { id: 'resume', label: 'Résumer', prompt: 'Résume cet enregistrement en points clés.' },
-      { id: 'actions', label: 'Décisions et tâches à retenir', prompt: 'Liste les décisions prises, les tâches à faire (avec qui et quand si c\'est dit) et les points importants de cet enregistrement.' },
-      { id: 'transcription', label: 'Afficher la transcription', local: true },
-      { id: 'proof', label: 'Remettre au propre (ponctuation, paragraphes)', prompt: 'Remets cette transcription au propre : ponctuation, paragraphes, sans changer le sens ni rien ajouter.' }
-    ] };
-  }
-  if (pf.kind === 'image') {
-    return { type: 'image', label: 'une image', best: 0, actions: [
-      { id: 'describe', label: "Décrire l'image", prompt: "Décris précisément cette image, puis indique ce qu'elle montre d'important.", intent: 'general' },
-      { id: 'ocr', label: "Lire le texte de l'image (sur le téléphone, gratuit)", local: true },
-      { id: 'retouche', label: "Transformer l'image avec l'IA (décris le changement)", local: true },
-      { id: 'explain', label: "Expliquer ce que montre l'image", prompt: "Explique ce que montre cette image et son contexte probable.", intent: 'general' }
-    ] };
-  }
-  const ext = (pf.name.split('.').pop() || '').toLowerCase();
-  const t = pf.text || '';
-  const lang = CODE_EXT[ext];
-  const nEn = (t.match(EN) || []).length, nFr = (t.match(FR) || []).length;
-  const csvLike = (t.split('\n').slice(0, 5).filter(l => (l.match(/[,;\t]/g) || []).length >= 2).length >= 3);
-  let type, label, actions;
-  if (lang || (/\b(function|const|let|var|def|class|import|return)\b/.test(t) && /[{};]/.test(t))) {
-    type = 'code'; label = 'du code' + (lang ? ' ' + lang : '');
-    actions = [
-      { id: 'explain', label: 'Expliquer ce code', prompt: 'Explique ce code simplement, puis signale les erreurs ou problèmes possibles.', intent: 'code' },
-      { id: 'fix', label: 'Trouver les bugs et corriger', prompt: 'Trouve les bugs ou problèmes de ce code et propose une version corrigée.', intent: 'code' },
-      { id: 'doc', label: 'Ajouter des commentaires', prompt: 'Réécris ce code avec des commentaires clairs en français.', intent: 'code' }
-    ];
-  } else if (DATA_EXT.includes(ext) || pf.src === 'xlsx' || csvLike) {
-    type = 'data'; label = 'un tableau de données';
-    actions = [
-      { id: 'analyse', label: 'Analyser les données', prompt: 'Analyse ces données : décris leur structure, les points marquants et les anomalies éventuelles.', intent: 'long' },
-      { id: 'summary', label: 'Résumer', prompt: 'Résume le contenu de ces données en quelques points clés.', intent: 'long' }
-    ];
-  } else if (nEn > 12 && nEn > nFr * 1.5) {
-    type = 'foreign'; label = 'un texte en anglais';
-    actions = [
-      { id: 'translate', label: 'Traduire en français', prompt: 'Traduis ce texte en français.', intent: 'translation' },
-      { id: 'summary', label: 'Résumer en français', prompt: 'Résume ce texte en français en points clés.', intent: 'long' }
-    ];
-  } else if (t.length > 6000) {
-    type = 'long'; label = 'un long texte';
-    actions = [
-      { id: 'summary', label: 'Résumer', prompt: 'Résume ce document en points clés.', intent: 'long' },
-      { id: 'keys', label: 'Extraire les informations importantes', prompt: 'Extrais les informations, dates, noms et chiffres importants de ce document.', intent: 'long' },
-      { id: 'proof', label: "Corriger l'orthographe", prompt: "Corrige l'orthographe et la grammaire de ce texte et indique les corrections.", intent: 'general' }
-    ];
-  } else {
-    type = 'text'; label = 'un texte';
-    actions = [
-      { id: 'summary', label: 'Résumer', prompt: 'Résume ce texte en points clés.', intent: 'long' },
-      { id: 'proof', label: "Corriger l'orthographe", prompt: "Corrige l'orthographe et la grammaire de ce texte et indique les corrections.", intent: 'general' },
-      { id: 'reformulate', label: 'Reformuler plus clairement', prompt: 'Reformule ce texte de façon plus claire et plus concise.', intent: 'general' }
-    ];
-  }
-  return { type, label: label + ' (' + t.length + ' caractères)', actions, best: 0 };
-}
+`).trim();const i=t.match(/^```(\w*)\n([\s\S]*?)```$/);return i&&!/^(json|xml|html|csv|srt)$/i.test(i[1])&&(t=i[2].trim()),t}function ue(r){const t=s=>k(s).replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>").replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2">$1</a>'),e=String(r).replace(/\r/g,"").split(`
+`);let i="",n="";const o=()=>{n&&(i+="</"+n+`>
+`,n="")};for(let s=0;s<e.length;s++){const c=e[s];if(/^```/.test(c)){o();let m=s+1,u=[];for(;m<e.length&&!/^```/.test(e[m]);)u.push(e[m++]);i+="<pre><code>"+k(u.join(`
+`))+`</code></pre>
+`,s=m;continue}if(/^\s*\|.*\|\s*$/.test(c)){o();let m=s,u=[];for(;m<e.length&&/^\s*\|.*\|\s*$/.test(e[m]);)u.push(e[m++]);const h=u.filter(b=>!/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(b)).map(b=>b.trim().replace(/^\||\|$/g,"").split("|").map(f=>f.trim()));i+=`<table>
+`+h.map((b,f)=>"<tr>"+b.map(d=>(f?"<td>":"<th>")+t(d)+(f?"</td>":"</th>")).join("")+"</tr>").join(`
+`)+`
+</table>
+`,s=m-1;continue}const l=c.match(/^(#{1,6})\s+(.*)$/);if(l){o(),i+="<h"+l[1].length+">"+t(l[2])+"</h"+l[1].length+`>
+`;continue}const a=c.match(/^\s*[-*•]\s+(.*)$/),p=c.match(/^\s*\d+[.)]\s+(.*)$/);if(a||p){const m=a?"ul":"ol";n!==m&&(o(),i+="<"+m+`>
+`,n=m),i+="<li>"+t((a||p)[1])+`</li>
+`;continue}o(),c.trim()&&(i+="<p>"+t(c)+`</p>
+`)}return o(),i}function de(r,t){const e=A(r);return e&&e.lang==="html"&&/<html|<body|<div|<p|<h1/i.test(e.code)?e.code:/^\s*<!doctype html|^\s*<html/i.test(r)?String(r).trim():`<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>`+k(t)+`</title>
+<style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;line-height:1.6;color:#1d1d1f}table{border-collapse:collapse;margin:12px 0}th,td{border:1px solid #ccc;padding:6px 10px;text-align:left}th{background:#f3f3f5}pre{background:#f5f5f7;padding:12px;overflow:auto;border-radius:8px}code{font-family:ui-monospace,Menlo,monospace}</style>
+</head>
+<body>
+`+ue(r)+`</body>
+</html>
+`}async function fe(r){const t=await F("jszip"),e='xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2"',i=a=>String(a).split(/\*\*/).map((p,m)=>p?m%2?'<text:span text:style-name="Gras">'+k(j(p))+"</text:span>":k(j(p)):"").join(""),n=String(r).replace(/\r/g,"").replace(/```\w*\n?/g,"").split(`
+`);let o="",s=0;for(let a=0;a<n.length;a++){if(/^\s*\|.*\|\s*$/.test(n[a])){let m=a,u=[];for(;m<n.length&&/^\s*\|.*\|\s*$/.test(n[m]);)u.push(n[m++]);const h=u.filter(f=>!/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(f)).map(f=>f.trim().replace(/^\||\|$/g,"").split("|").map(d=>d.trim())),b=Math.max(...h.map(f=>f.length));s++,o+='<table:table table:name="Tableau'+s+'" table:style-name="Tab"><table:table-column table:number-columns-repeated="'+b+'"/>'+h.map((f,d)=>"<table:table-row>"+Array.from({length:b},(w,y)=>'<table:table-cell table:style-name="Cel" office:value-type="string"><text:p'+(d?"":' text:style-name="Entete"')+">"+i(f[y]||"")+"</text:p></table:table-cell>").join("")+"</table:table-row>").join("")+"</table:table>",a=m-1;continue}const p=n[a].match(/^(#{1,6})\s*(.*)$/);p?o+='<text:h text:style-name="Titre'+Math.min(3,p[1].length)+'" text:outline-level="'+p[1].length+'">'+k(j(p[2]))+"</text:h>":n[a].trim()?o+="<text:p>"+i(n[a].replace(/^\s*[-*]\s+/,"\u2022 ").replace(/`/g,""))+"</text:p>":o+="<text:p/>"}const c='<office:automatic-styles><style:style style:name="Gras" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>'+[1,2,3].map(a=>'<style:style style:name="Titre'+a+'" style:family="paragraph"><style:paragraph-properties fo:margin-top="0.3cm" fo:margin-bottom="0.15cm"/><style:text-properties fo:font-size="'+[20,16,13][a-1]+'pt" fo:font-weight="bold"/></style:style>').join("")+'<style:style style:name="Entete" style:family="paragraph"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="Tab" style:family="table"><style:table-properties style:width="16cm" table:align="left"/></style:style><style:style style:name="Cel" style:family="table-cell"><style:table-cell-properties fo:padding="0.1cm" fo:border="0.5pt solid #999999"/></style:style></office:automatic-styles>',l=new t;return l.file("mimetype","application/vnd.oasis.opendocument.text",{compression:"STORE"}),l.file("META-INF/manifest.xml",'<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>'),l.file("content.xml",'<?xml version="1.0" encoding="UTF-8"?><office:document-content '+e+">"+c+"<office:body><office:text>"+o+"</office:text></office:body></office:document-content>"),l.generateAsync({type:"blob",mimeType:"application/vnd.oasis.opendocument.text"})}function ge(r){const t=String(r).replace(/\r/g,"").replace(/```\w*\n?/g,"").split(`
+`),e=[];let i=null;const n=s=>{i={titre:j(s).trim(),lignes:[]},e.push(i)};for(const s of t){const c=s.match(/^#{1,3}\s+(.*)$/);if(c){n(c[1]);continue}if(/^\s*-{3,}\s*$/.test(s)){i=null;continue}/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(s)||!s.trim()||(i||n(e.length?"":s.length<90?s:"Pr\xE9sentation"),!(i.lignes.length===0&&i.titre===j(s).trim())&&i.lignes.push(/^\s*\|/.test(s)?s.trim().replace(/^\||\|$/g,"").split("|").map(l=>j(l).trim()).join("  \xB7  "):j(s.replace(/^\s*[-*•]\s+|^\s*\d+[.)]\s+/,"")).trim()))}const o=[];for(const s of e)if(!(!s.titre&&!s.lignes.length))for(let c=0;c<Math.max(1,s.lignes.length);c+=8)o.push({titre:s.titre+(c?" (suite)":""),lignes:s.lignes.slice(c,c+8)});return o.length?o:[{titre:"Document",lignes:[j(r).slice(0,400)]}]}async function he(r,t){const e=await F("jszip"),i=ge(r),n=new e,o='xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"',s="http://schemas.openxmlformats.org/officeDocument/2006/relationships",c=f=>'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+f.map(([d,w,y])=>'<Relationship Id="'+d+'" Type="'+s+"/"+w+'" Target="'+y+'"/>').join("")+"</Relationships>",l='<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>',a=(f,d,w,y,L,C,M)=>'<p:sp><p:nvSpPr><p:cNvPr id="'+f+'" name="'+d+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+w+'" y="'+y+'"/><a:ext cx="'+L+'" cy="'+C+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+M+"</p:txBody></p:sp>",p=(f,d,w,y)=>"<a:p>"+(y?'<a:pPr marL="342900" indent="-342900"><a:buFont typeface="Arial"/><a:buChar char="\u2022"/><a:spcBef><a:spcPts val="600"/></a:spcBef></a:pPr>':"")+'<a:r><a:rPr lang="fr-FR" sz="'+d+'"'+(w?' b="1"':"")+' dirty="0"><a:solidFill><a:srgbClr val="'+(w?"1F2A44":"333333")+'"/></a:solidFill></a:rPr><a:t>'+k(f)+"</a:t></a:r></a:p>";i.forEach((f,d)=>{const w=f.lignes.length?f.lignes.map(y=>p(y,2e3,!1,!0)).join(""):'<a:p><a:endParaRPr lang="fr-FR"/></a:p>';n.file("ppt/slides/slide"+(d+1)+".xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld '+o+"><p:cSld><p:spTree>"+l+a(2,"Titre",457200,342900,8229600,914400,p(f.titre||" ",3200,!0,!1))+a(3,"Contenu",457200,1371600,8229600,4800600,w)+"</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"),n.file("ppt/slides/_rels/slide"+(d+1)+".xml.rels",c([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]]))});const m=[["dk1","000000"],["lt1","FFFFFF"],["dk2","1F2A44"],["lt2","EEECE1"],["accent1","4F81BD"],["accent2","C0504D"],["accent3","9BBB59"],["accent4","8064A2"],["accent5","4BACC6"],["accent6","F79646"],["hlink","0000FF"],["folHlink","800080"]].map(([f,d])=>"<a:"+f+'><a:srgbClr val="'+d+'"/></a:'+f+">").join(""),u='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>',h='<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>';n.file("ppt/theme/theme1.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Onna\xEFa"><a:themeElements><a:clrScheme name="Onna\xEFa">'+m+'</a:clrScheme><a:fontScheme name="Onna\xEFa"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Onna\xEFa"><a:fillStyleLst>'+u+u+u+"</a:fillStyleLst><a:lnStyleLst>"+h+h+h+"</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>"+u+u+u+"</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>"),n.file("ppt/slideMasters/slideMaster1.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster '+o+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>'+l+'</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>'),n.file("ppt/slideMasters/_rels/slideMaster1.xml.rels",c([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"],["rId2","theme","../theme/theme1.xml"]])),n.file("ppt/slideLayouts/slideLayout1.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout '+o+' type="blank" preserve="1"><p:cSld name="Vide"><p:spTree>'+l+"</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>"),n.file("ppt/slideLayouts/_rels/slideLayout1.xml.rels",c([["rId1","slideMaster","../slideMasters/slideMaster1.xml"]])),n.file("ppt/presentation.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation '+o+'><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>'+i.map((f,d)=>'<p:sldId id="'+(256+d)+'" r:id="rId'+(d+3)+'"/>').join("")+'</p:sldIdLst><p:sldSz cx="9144000" cy="6858000" type="screen4x3"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>'),n.file("ppt/_rels/presentation.xml.rels",c([["rId1","slideMaster","slideMasters/slideMaster1.xml"],["rId2","theme","theme/theme1.xml"],...i.map((f,d)=>["rId"+(d+3),"slide","slides/slide"+(d+1)+".xml"])])),n.file("docProps/core.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+k(t||"Pr\xE9sentation")+"</dc:title><dc:creator>ONNA\xCFA</dc:creator></cp:coreProperties>"),n.file("_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+s+'/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');const b="application/vnd.openxmlformats-officedocument.presentationml";return n.file("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="'+b+'.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="'+b+'.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="'+b+'.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'+i.map((f,d)=>'<Override PartName="/ppt/slides/slide'+(d+1)+'.xml" ContentType="'+b+'.slide+xml"/>').join("")+"</Types>"),n.generateAsync({type:"blob",mimeType:b+".presentation"})}function be(r){const t=String(r).replace(/\r/g,"").replace(/```\w*\n?/g,"").trim(),e=s=>{const c=Math.floor(s/3600),l=Math.floor(s/60)%60,a=Math.floor(s%60),p=Math.round(s%1*1e3);return[c,l,a].map(m=>String(m).padStart(2,"0")).join(":")+","+String(p).padStart(3,"0")},i=t.split(/\n{2,}/).filter(s=>/\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}/.test(s));if(i.length)return i.map((s,c)=>{const l=s.split(`
+`),a=l.findIndex(p=>p.includes("-->"));return c+1+`
+`+l[a].replace(/\./g,",").trim()+`
+`+l.slice(a+1).join(`
+`).trim()}).join(`
 
-// ---------- CRÉER des fichiers à partir d'une réponse ----------
-export function extractTables(md) {
-  const lines = String(md).split('\n'), blocks = [];
-  let cur = [];
-  const flush = () => { if (cur.length >= 2) blocks.push(cur); cur = []; };
-  for (const l of lines) { if (/^\s*\|.*\|\s*$/.test(l)) cur.push(l); else flush(); }
-  flush();
-  return blocks.map(b => b.filter(r => !/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(r)).map(r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())));
-}
-export function extractCode(md) {
-  const m = String(md).match(/```(\w*)\n([\s\S]*?)```/);
-  return m ? { lang: (m[1] || '').toLowerCase(), code: m[2].replace(/\n$/, '') } : null;
-}
-export function extractJson(md) {
-  const s = String(md).trim();
-  try { return JSON.stringify(JSON.parse(s), null, 2); } catch (e) { /* suite */ }
-  const c = extractCode(md);
-  if (c && (c.lang === 'json' || c.code.trim().startsWith('{') || c.code.trim().startsWith('['))) {
-    try { return JSON.stringify(JSON.parse(c.code), null, 2); } catch (e) { /* rien */ }
-  }
-  return null;
-}
-const plain = md => String(md).replace(/```\w*\n?([\s\S]*?)```/g, '$1').replace(/^#{1,6}\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2').replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1 ($2)');
-const LANG_EXT = { javascript: 'js', js: 'js', typescript: 'ts', ts: 'ts', python: 'py', py: 'py', html: 'html', css: 'css', sql: 'sql', json: 'json', bash: 'sh', sh: 'sh', java: 'java', c: 'c', cpp: 'cpp', csharp: 'cs', cs: 'cs', go: 'go', rust: 'rs', php: 'php', ruby: 'rb', yaml: 'yml', xml: 'xml', markdown: 'md' };
+`)+`
+`;const n=t.split(`
+`).map(s=>s.match(/^\s*\[?((?:\d{1,2}:)?\d{1,2}:\d{2})(?:[.,]\d+)?\]?\s*[-–:]?\s*(.+)$/)).filter(Boolean);if(n.length<1)throw new Error("aucun minutage dans cette r\xE9ponse (il faut des temps comme 00:01:05 pour des sous-titres)");const o=s=>s.split(":").reduce((c,l)=>c*60+ +l,0);return n.map((s,c)=>{const l=o(s[1]),a=c+1<n.length?Math.max(l+1,o(n[c+1][1])):l+4;return c+1+`
+`+e(l)+" --> "+e(Math.min(a,l+7))+`
+`+j(s[2]).trim()}).join(`
 
-export function exportFormats(content) {
-  const f = [{ fmt: 'txt', label: 'Texte (.txt)' }, { fmt: 'md', label: 'Markdown (.md)' }, { fmt: 'pdf', label: 'PDF (.pdf)' }, { fmt: 'docx', label: 'Word (.docx)' }];
-  if (extractTables(content).length) { f.push({ fmt: 'csv', label: 'Tableau CSV (.csv)' }); f.push({ fmt: 'xlsx', label: 'Excel (.xlsx)' }); }
-  if (extractJson(content)) f.push({ fmt: 'json', label: 'JSON (.json)' });
-  const c = extractCode(content);
-  if (c) f.push({ fmt: 'code', label: 'Fichier de code (.' + (LANG_EXT[c.lang] || 'txt') + ')' });
-  f.push({ fmt: 'html', label: 'Page web (.html)' }, { fmt: 'odt', label: 'OpenDocument (.odt)' }, { fmt: 'pptx', label: 'PowerPoint (.pptx)' });
-  if (extractTables(content).length) f.push({ fmt: 'ods', label: 'Tableur OpenDocument (.ods)' });
-  return f;
-}
+`)+`
+`}function xe(r,t){const e=A(r);if(e&&(e.lang==="xml"||/^\s*</.test(e.code)))return e.code.trim()+`
+`;if(/^\s*<\?xml|^\s*<[a-zA-Z]/.test(r))return String(r).trim()+`
+`;const i=O(r);if(!i.length)throw new Error("rien de structur\xE9 \xE0 mettre en XML ici (il faut un tableau ou du XML)");const n=(o,s)=>{const c=P(o).replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");return/^[a-z_]/.test(c)?c:"colonne"+(s+1)};return`<?xml version="1.0" encoding="UTF-8"?>
+<`+(n(t||"donnees",0)||"donnees")+`>
+`+i.map(o=>{const s=o[0].map(n);return`  <tableau>
+`+o.slice(1).map(c=>"    <ligne>"+c.map((l,a)=>"<"+(s[a]||"colonne"+(a+1))+">"+k(j(l))+"</"+(s[a]||"colonne"+(a+1))+">").join("")+"</ligne>").join(`
+`)+`
+  </tableau>`}).join(`
+`)+`
+</`+(n(t||"donnees",0)||"donnees")+`>
+`}function ye(r){const t=n=>String(n).replace(/[\\{}]/g,o=>"\\"+o).replace(/[\u0080-\uffff]/g,o=>"\\u"+(o.charCodeAt(0)>32767?o.charCodeAt(0)-65536:o.charCodeAt(0))+"?"),e=n=>{if(/^\s*\|.*\|\s*$/.test(n))return n.trim().replace(/^\||\|$/g,"").split("|").map(s=>t(j(s).trim())).join("\\tab ")+"\\par";const o=n.match(/^#{1,6}\s*(.*)$/);return o?"{\\b\\fs32 "+t(j(o[1]))+"}\\par":t(j(n).replace(/^\s*[-*]\s+/,"\u2022 "))+"\\par"};return`{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Calibri;}}\\fs24
+`+String(r).replace(/\r/g,"").replace(/```\w*\n?/g,"").split(`
+`).filter(n=>!/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(n)).map(e).join(`
+`)+`
+}`}async function qe(r,t,e="onnaia",i=""){const n=i?String(i).replace(/[\\/:*?"<>|]+/g,"-").trim().slice(0,80)||"onnaia":le(e)+"-"+H(),o=O(t);if(r==="txt")return{blob:new Blob([j(t)],{type:"text/plain;charset=utf-8"}),name:n+".txt"};if(r==="md")return{blob:new Blob([String(t)],{type:"text/markdown;charset=utf-8"}),name:n+".md"};if(r==="json"){const s=U(t);if(!s)throw new Error("Aucun JSON valide dans cette r\xE9ponse");return{blob:new Blob([s],{type:"application/json"}),name:n+".json"}}if(r==="code"){const s=A(t);if(!s)throw new Error("Aucun bloc de code dans cette r\xE9ponse");return{blob:new Blob([s.code],{type:"text/plain;charset=utf-8"}),name:"code-"+H()+"."+(J[s.lang]||"txt")}}if(r==="csv"){if(!o.length)throw new Error("Aucun tableau dans cette r\xE9ponse");const s=l=>'"'+String(j(l)).replace(/"/g,'""')+'"',c=o.map(l=>l.map(a=>a.map(s).join(";")).join(`\r
+`)).join(`\r
+\r
+`);return{blob:new Blob(["\uFEFF"+c],{type:"text/csv;charset=utf-8"}),name:n+".csv"}}if(r==="xlsx"){const s=await F("xlsx"),c=s.utils.book_new();(o.length?o:[String(t).split(`
+`).map(p=>[j(p)])]).forEach((p,m)=>s.utils.book_append_sheet(c,s.utils.aoa_to_sheet(p.map(u=>u.map(h=>j(h)))),"Tableau "+(m+1)));const a=s.write(c,{bookType:"xlsx",type:"array"});return{blob:new Blob([a],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),name:n+".xlsx"}}if(r==="pdf")return{blob:await ce(t),name:n+".pdf"};if(r==="docx")return{blob:await pe(t),name:n+".docx"};if(r==="html")return{blob:new Blob([de(t,e)],{type:"text/html;charset=utf-8"}),name:n+".html"};if(r==="odt")return{blob:await fe(t),name:n+".odt"};if(r==="ods"){if(!o.length)throw new Error("Aucun tableau dans cette r\xE9ponse");const s=await F("xlsx"),c=s.utils.book_new();return o.forEach((l,a)=>s.utils.book_append_sheet(c,s.utils.aoa_to_sheet(l.map(p=>p.map(m=>j(m)))),"Tableau "+(a+1))),{blob:new Blob([s.write(c,{bookType:"ods",type:"array"})],{type:"application/vnd.oasis.opendocument.spreadsheet"}),name:n+".ods"}}if(r==="pptx")return{blob:await he(t,e),name:n+".pptx"};if(r==="srt")return{blob:new Blob([be(t)],{type:"application/x-subrip;charset=utf-8"}),name:n+".srt"};if(r==="xml")return{blob:new Blob([xe(t,e)],{type:"application/xml;charset=utf-8"}),name:n+".xml"};if(r==="rtf")return{blob:new Blob([ye(t)],{type:"application/rtf"}),name:n+".rtf"};throw new Error("Format inconnu : "+r)}async function we(r,t){try{const n=new File([r],t,{type:r.type});if(navigator.canShare&&navigator.canShare({files:[n]}))return await navigator.share({files:[n],title:t}),"share"}catch(n){if(n&&n.name==="AbortError")return"cancel"}const e=URL.createObjectURL(r),i=document.createElement("a");return i.href=e,i.download=t,document.body.appendChild(i),i.click(),setTimeout(()=>{i.remove(),URL.revokeObjectURL(e)},4e3),"download"}const ve=/^(?:(?:peux|pourrais)[- ]tu\s+|(?:tu peux|pouvez[- ]vous|peux[- ]tu)\s+)?(?:me\s+)?(?:g[ée]n[èe]re[rz]?|cr[ée]e[rz]?|dessine[rz]?|fais|faire|fabrique[rz]?|imagine[rz]?|produis|produire|r[ée]alise[rz]?)(?:[- ]moi)?\s+(?:une?|des)\s+(?:image|photo|illustration|dessin|logo|affiche|portrait|paysage|visuel)s?\s*(?:de la |de l['’]|de |du |des |d['’]|sur |avec |montrant |repr[ée]sentant )?(.*)$/i,je=/^(?:(?:peux|pourrais)[- ]tu\s+|tu peux\s+|pouvez[- ]vous\s+)?(?:me\s+)?dessine[rz]?(?:[- ]moi)?\s+(.{3,})$/i;function ze(r){const t=String(r).trim(),e=t.match(ve),i=e||t.match(je);let n=i&&i[1]?i[1].replace(/[.!?\s]+$/,"").trim():"";const o=n.match(/^((?:tr[eè]s |assez |plut[oô]t )?(?:simple|r[ée]aliste|jolie?|belle?|beau|r[ée]elle?|dessin[ée]e?|minimaliste|color[ée]e?|mignonn?e?|dr[oô]le|en noir et blanc|en couleurs?|photor[ée]aliste|cartoon|artistique)(?: et [a-zéèêà]+)?)\s+(?:de |d['’]|du |des )(.+)$/i);o&&(n=o[2].trim()+", "+o[1].trim());const s=e?t.match(/\b(une?|des)\s+((?:logo|affiche|portrait|ic[oô]ne|carte)s?)\b\s*(.*)$/i):null;return s&&(n=(s[1]+" "+s[2]+(s[3]?" "+s[3]:"")).replace(/[.!?\s]+$/,"").trim()),n.length>=3?n:null}async function Oe(r,t="onnaia-image.jpg"){try{const e=await fetch(r);if(!e.ok)throw new Error("HTTP "+e.status);return await we(await e.blob(),t)}catch{return window.open(r,"_blank"),"open"}}const Se=new Set("qui quel quelle quels quelles quoi que est ete sont etait etaient le la les un une des de du d l a au aux en et ou dans sur pour par avec sans ce cet cette ces se sa son ses ca cela c il elle ils elles on y ne pas plus comment combien quand pourquoi dis moi donne peux tu me te nous vous mon ma mes ton ta tes s t j m n qu".split(" "));function I(r){return P(r).replace(/[?!.,;:"«»()]/g," ").split(" ").filter(e=>e&&!Se.has(e)).join(" ").trim()||String(r)}function Be(r){const t=P(r);return t.length<6||t.length>220?!1:/^qui (est|etait|sont|etaient) [a-z]/.test(t)&&/\s[A-ZÀ-Ý][a-zà-ÿ]+/.test(String(r).replace(/^\s*\S+/,""))||/\b(a gagne|ont gagne|remporte|a ete elu|a ete elue|est elu|est elue|qui a gagne)\b/.test(t)||/\b20(2[5-9]|3\d)\b/.test(t)?!0:/\b(gagnant|gagnante|vainqueur|president|premier ministre|capitale|population|date de|ne le|nait|mort|decede|inventeur|auteur|realisateur|champion|record|superficie|fonde|cree en)\b/.test(t)}async function Te(r,t){const e=new AbortController,i=setTimeout(()=>e.abort(),t);try{const n=await fetch("https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=2&gsrsearch="+encodeURIComponent(r)+"&prop=extracts&exintro=1&explaintext=1&exsentences=4&format=json&origin=*",{signal:e.signal});if(!n.ok)return null;const o=await n.json(),s=Object.values(o.query&&o.query.pages||{}).sort((l,a)=>(l.index||9)-(a.index||9)),c=P(r).split(" ").filter(l=>l.length>=4);for(const l of s){const a=P((l.title||"")+" "+(l.extract||""));if(l.extract&&(!c.length||c.some(p=>a.includes(p))))return{title:l.title,text:l.extract.slice(0,700),url:"https://fr.wikipedia.org/?curid="+l.pageid}}return null}finally{clearTimeout(i)}}async function G(r,t,e,i=!1,n=!1){const o=new AbortController,s=setTimeout(()=>o.abort(),e+2500);try{const c=await fetch(r,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"web",q:t,...i?{frais:!0}:{},...n?{actu:!0}:{}}),signal:o.signal});if(!c.ok)throw new Error("HTTP "+c.status);return await c.json()}finally{clearTimeout(s)}}function Pe(r){const t=P(r);return t.length<6||t.length>260?!1:/\b(actuel|actuelle|actuels|actuelles|actuellement|en ce moment|a l heure actuelle|aujourd hui|cette (?:annee|semaine|saison)|ce mois ci|toujours en poste|en exercice|actualite|actualites|news|recemment)\b/.test(t)||/\b(?:dernier|derniere|derniers|dernieres|prochain|prochaine)s? (?:ballon|vainqueur|gagnant|gagnante|champion|championne|resultat|resultats|match|matchs|election|elections|film|album|iphone|version|modele|episode|saison|nouvelle|nouvelles|sondage|record|seisme|tremblement|coupe|tournoi|grand prix|jeux|sortie|mise a jour|loi|reforme|budget|gouvernement|remaniement)\b/.test(t)||/\bqui (?:est|sont) (?:le|la|l|les) (?:president|presidente|premier|premiere|ministre|ministres|pdg|patron|patronne|directeur|directrice|maire|champion|championne|entraineur|selectionneur|roi|reine|pape|chancelier|chanceliere)\b|\bqui (?:dirige|gouverne|preside)\b/.test(t)||/\b(?:prix|cours|valeur|cotation) (?:du|de la|de l|des|d un|d une) (?:bitcoin|ethereum|crypto|action|actions|bourse|cac|or|argent|petrole|baril|essence|gazole|diesel|electricite|gaz|euro|dollar|livre|yen|immobilier|loyer)\b/.test(t)||/\b(?:score|classement|resultat|resultats) (?:du|de la|de l|des) /.test(t)}async function De(r,{timeout:t=6e3,workerUrl:e="",workerWebOk:i=!1,frais:n=null,requetes:o=[],lire:s=0}={}){let c=I(r);const l=n==null?Pe(r):!!n,a=String(new Date().getFullYear()),p=/\b(actualite|actualites|actus?|infos? du jour|informations du jour|news|nouvelles du jour|dernieres nouvelles|quoi de neuf|ce qui se passe)\b/.test(P(r)),m=/\b(prix|cours|cotation|taux|valeur|combien vaut|combien coute)\b/.test(P(r));l&&!p&&!c.includes(a)&&(c=(c+" "+(m?"aujourd'hui":a)).trim());const u=I(r).split(" ").filter(g=>g.length>=4&&!/^\d+$/.test(g)),h=g=>!u.length||u.some(S=>P(g).includes(S));o=(o||[]).map(g=>String(g||"").trim()).filter(g=>g.split(/\s+/).length>=2&&h(g));const b={},[f,d]=await Promise.all([Te(I(r),t).catch(g=>(b.wikipedia=String(g&&g.message||g),null)),(e&&i?G(e,c,t,l,p):Promise.resolve(null)).catch(g=>(b.web=String(g&&g.message||g),null))]);if(d&&e&&i&&o&&o.length){const g=await Promise.allSettled(o.slice(0,3).map(x=>G(e,l&&!m&&!String(x).includes(a)?x+" "+a:x,t,l,!1))),S=new Map;(d.resultats||[]).forEach((x,v)=>x&&x.url&&S.set(x.url,1/(v+1.5)));for(const x of g)x.status==="fulfilled"&&x.value&&Array.isArray(x.value.resultats)&&x.value.resultats.forEach((v,E)=>{!v||!v.url||!h((v.titre||"")+" "+(v.extrait||"")+" "+v.url)||(S.has(v.url)||(d.resultats||(d.resultats=[])).push(v),S.set(v.url,(S.get(v.url)||0)+1/(E+1.5)))});d.resultats=(d.resultats||[]).sort((x,v)=>(S.get(v.url)||0)-(S.get(x.url)||0)).slice(0,8)}if(d&&s>0&&e&&Array.isArray(d.resultats)){const g=d.resultats.filter(x=>x&&x.url).slice(0,s);(await Promise.allSettled(g.map(x=>Fe(e,x.url,9e3)))).forEach((x,v)=>{const E=x.status==="fulfilled"&&x.value&&!x.value.erreur&&x.value.texte;E&&(g[v].extrait=Le(E,r+" "+(o||[]).join(" "),2600))})}const w=d&&d.instantane?{text:d.instantane.texte,source:d.instantane.source||"",url:d.instantane.url||""}:null,y=d&&Array.isArray(d.resultats)?d.resultats.filter(g=>g&&g.url&&g.extrait):[],L=[];y.forEach(g=>L.push({t:g.titre||g.url,u:g.url,site:X(g.url),date:g.date||"",texte:g.extrait})),f&&L.push({t:"Wikip\xE9dia \u2014 "+f.title,u:f.url,site:"fr.wikipedia.org",date:"",texte:f.text}),w&&L.push({t:w.source||"DuckDuckGo",u:w.url||"",site:w.url?X(w.url):"duckduckgo.com",date:"",texte:w.text});const C=new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}),M=!!(d&&d.reserve_epuisee),R=L.filter(g=>g.u).map(g=>({t:g.t,u:g.u})),q=L.map((g,S)=>"["+(S+1)+"] "+g.t+" ("+g.site+(g.date?", publi\xE9 le "+Ee(g.date):"")+") : "+g.texte);return{wiki:f,ddg:w,web:y,sources:R,erreurs:b,found:L.length,frais:l,summary:"\u{1F4D6} Wikip\xE9dia "+(f?"\u2713":"\u2717")+" \xB7 \u{1F310} Web "+(y.length?"\u2713 ("+y.length+")":"\u2717")+" \xB7 \u{1F986} DuckDuckGo "+(w?"\u2713":"\u2717"),context:(L.length?"R\xE9sultats de la recherche Internet faite par Onna\xEFa aujourd'hui ("+C+`), num\xE9rot\xE9s :
+`+q.join(`
+`)+`
 
-const slug = t => (norm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'onnaia');
-const stamp = () => new Date().toISOString().slice(0, 10);
-const xml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const ascii = s => String(s).replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...').replace(/[–—]/g, '-').replace(/\u00a0/g, ' ').replace(/[^\x09\x0a\x20-\x7e\u00a1-\u00ff]/g, '');
+Consigne : appuie ta r\xE9ponse sur ces sources et cite-les par leur num\xE9ro entre crochets, comme [1] ou [2][3], juste apr\xE8s l'information. `+(l?"La question porte sur la situation ACTUELLE : des sources anciennes peuvent d\xE9crire une situation d\xE9pass\xE9e ; donne la priorit\xE9 \xE0 l'information la plus r\xE9cente (dat\xE9e, ou pr\xE9sent\xE9e comme actuelle par une source r\xE9cente), et pr\xE9cise sa date si tu la connais. ":"")+"Si les sources se contredisent, dis-le et explique laquelle est la plus fiable ; si elles ne r\xE9pondent pas \xE0 la question, dis-le clairement. N'invente rien qui ne soit pas dans les sources.":"")+(M?`
 
-async function makePdf(content) {
-  const lib = await loadLib('jspdf');
-  const doc = new lib.jsPDF({ unit: 'pt', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 48;
-  let y = M;
-  const put = (text, size, bold) => {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal');
-    doc.setFontSize(size);
-    for (const ln of doc.splitTextToSize(ascii(text), W - 2 * M)) {
-      if (y > H - M) { doc.addPage(); y = M; }
-      doc.text(ln, M, y);
-      y += size * 1.35;
-    }
-  };
-  for (const raw of String(content).replace(/```\w*\n?/g, '').split('\n')) {
-    if (/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(raw)) continue;
-    const h = raw.match(/^(#{1,6})\s*(.*)$/);
-    if (h) { y += 4; put(plain(h[2]), h[1].length === 1 ? 17 : 14, true); y += 2; }
-    else if (raw.trim() === '') y += 8;
-    else put(plain(raw.replace(/^\s*\|/, '').replace(/\|\s*$/, '').replace(/\|/g, '  |  ')), 11, false);
-  }
-  return doc.output('blob');
-}
+Note : la recherche web compl\xE8te d\u2019Onna\xEFa est en pause pour aujourd'hui (r\xE9serve du jour atteinte) ; seules les sources gratuites ci-dessus ont \xE9t\xE9 consult\xE9es. Dis-le en une courte phrase si l'information risque d'\xEAtre incompl\xE8te ou dat\xE9e.`:"")}}function Le(r,t,e){const i=new Set(P(t).split(" ").filter(l=>l.length>3)),n=String(r||"").split(/\n{2,}|\n(?=#)/).map(l=>l.trim()).filter(l=>l.length>40);if(n.join(`
 
-async function makeDocx(content) {
-  const JSZip = await loadLib('jszip');
-  const runs = t => String(t).split(/\*\*/).map((p, i) => p ? '<w:r>' + (i % 2 ? '<w:rPr><w:b/></w:rPr>' : '') + '<w:t xml:space="preserve">' + xml(p) + '</w:t></w:r>' : '').join('');
-  const para = (t, o = {}) => '<w:p>' + (o.size || o.bold ? '<w:pPr><w:spacing w:before="120" w:after="60"/></w:pPr>' : '') + (o.size ? '<w:r><w:rPr><w:b/><w:sz w:val="' + o.size + '"/></w:rPr><w:t xml:space="preserve">' + xml(t) + '</w:t></w:r>' : runs(t)) + '</w:p>';
-  const bd = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => '<w:' + s + ' w:val="single" w:sz="4" w:space="0" w:color="999999"/>').join('');
-  const table = rows => '<w:tbl><w:tblPr><w:tblBorders>' + bd + '</w:tblBorders></w:tblPr>' + rows.map((r, i) => '<w:tr>' + r.map(c => '<w:tc><w:p>' + (i === 0 ? '<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">' + xml(plain(c)) + '</w:t></w:r>' : runs(plain(c))) + '</w:p></w:tc>').join('') + '</w:tr>').join('') + '</w:tbl><w:p/>';
-  const lines = String(content).replace(/```\w*\n?/g, '').split('\n');
-  let body = '';
-  for (let i = 0; i < lines.length;) {
-    if (/^\s*\|.*\|\s*$/.test(lines[i])) {
-      let j = i;
-      while (j < lines.length && /^\s*\|.*\|\s*$/.test(lines[j])) j++;
-      const rows = lines.slice(i, j).filter(r => !/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(r)).map(r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
-      body += table(rows);
-      i = j; continue;
-    }
-    const h = lines[i].match(/^(#{1,6})\s*(.*)$/);
-    if (h) body += para(plain(h[2]), { size: h[1].length === 1 ? 36 : 28 });
-    else if (lines[i].trim() === '') body += '<w:p/>';
-    else body += para(lines[i].replace(/^\s*[-*]\s+/, '• ').replace(/`/g, ''));
-    i++;
-  }
-  const zip = new JSZip();
-  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
-  zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-  zip.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>');
-  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-}
+`).length<=e)return n.join(`
 
-// ---------- 3.6.1 : FICHIERS PRÊTS À ENREGISTRER (conversion demandée dans la conversation) ----------
-// Formats qu’Onnaïa sait créer sur l'appareil (rien n'est envoyé ailleurs).
-export const FORMATS_FICHIER = {
-  docx: { ext: 'docx', label: 'Word' }, pdf: { ext: 'pdf', label: 'PDF' }, xlsx: { ext: 'xlsx', label: 'Excel' },
-  csv: { ext: 'csv', label: 'CSV' }, txt: { ext: 'txt', label: 'Texte' }, md: { ext: 'md', label: 'Markdown' },
-  json: { ext: 'json', label: 'JSON' }, html: { ext: 'html', label: 'Page web (HTML)' }, odt: { ext: 'odt', label: 'OpenDocument texte' },
-  ods: { ext: 'ods', label: 'OpenDocument tableur' }, pptx: { ext: 'pptx', label: 'PowerPoint' }, srt: { ext: 'srt', label: 'Sous-titres' },
-  xml: { ext: 'xml', label: 'XML' }, rtf: { ext: 'rtf', label: 'RTF' }
-};
-const MOTS_FORMAT = [
-  [/\b(?:word|world|wrod|worde|docx?|\.docx?)\b/, 'docx'], [/\b(?:pdf|\.pdf)\b/, 'pdf'], [/\b(?:excel|exel|excell|exell|xlsx|xls|\.xlsx)\b/, 'xlsx'], [/\b(?:csv|\.csv)\b/, 'csv'],
-  [/\b(?:txt|\.txt|texte brut|fichier texte)\b/, 'txt'], [/\b(?:markdown|\.md|md)\b/, 'md'], [/\b(?:json|\.json)\b/, 'json'],
-  [/\b(?:html|\.html|page web)\b/, 'html'], [/\b(?:odt|\.odt|libreoffice writer|opendocument texte|open ?office texte)\b/, 'odt'],
-  [/\b(?:ods|\.ods|libreoffice calc|opendocument tableur)\b/, 'ods'], [/\b(?:powerpoint|power point|powerpoin|power-point|pptx?|\.pptx|diaporama)\b/, 'pptx'],
-  [/\b(?:srt|\.srt|fichier de sous[- ]titres|sous[- ]titres)\b/, 'srt'], [/\b(?:xml|\.xml)\b/, 'xml'], [/\b(?:rtf|\.rtf)\b/, 'rtf']
-];
-// Formats qu'on ne sait pas créer : on le dit franchement au lieu de faire semblant.
-const MOTS_INCONNUS = /\b(mp3|wav|m4a|mp4|mov|avi|gif|psd|ai|svg|dwg|epub|mobi|zip|rar|7z|exe|apk|ics|vcf|key|pages|numbers|odp)\b/;
-/** « Convertis ce PDF en Word », « donne-moi un fichier Excel »… -> { fmt } ou { inconnu } ou null. */
-export function demandeDeFichier(texte) {
-  const t = norm(texte);
-  if (!t || t.length > 600) return null;
-  if (/\b(image|photo|dessin|illustration|logo|video|musique|chanson)\b/.test(t) && !/\b(fichier|document|tableau|convert|export)/.test(t)) return null;
-  const verbe = /\b(convert\w*|transform\w*|export\w*|enregistr\w*|sauvegard\w*|telecharg\w*|donne|donnes|donnez|donner|faire|obtenir|recuperer|avoir|fais|fait|faites|fai|cree|creer|creez|genere|generer|generez|prepare|preparer|envoie|envoyer|redige|rediger|met|mets|mettre|passe|passer|sors|sortir|produis|fabrique|veux|voudrais|aimerais|besoin)\b/;
-  if (!verbe.test(t)) return null;
-  const src = (rx) => rx.source.replace(/^\\b\(\?:/, '').replace(/\)\\b$/, '');
-  // 1) Cible forte : « en Word », « au format PDF », « vers Excel », « sous forme de fichier CSV » (la dernière citée gagne)
-  const fort = (s) => new RegExp('\\b(?:en|au format|format|vers|sous forme (?:de|d))(?: (?:un|une))?(?: (?:fichier|document|tableur|tableau|version|feuille|page|presentation))?(?: (?:de type|au format|format))? (?:' + s + ')\\b', 'g');
-  let meilleur = null;
-  for (const [rx, fmt] of MOTS_FORMAT) { for (const m of t.matchAll(fort(src(rx)))) if (!meilleur || m.index > meilleur.i) meilleur = { i: m.index, fmt }; }
-  if (meilleur) return { fmt: meilleur.fmt };
-  // 2) Cible simple : « un fichier Excel », « une présentation PowerPoint », « un PDF »
-  for (const [rx, fmt] of MOTS_FORMAT) if (new RegExp('\\b(?:un|une)(?: (?:fichier|document|tableur|tableau|version|export|doc|presentation|feuille|page))? (?:' + src(rx) + ')\\b').test(t)) return { fmt };
-  const inc = t.match(new RegExp('\\b(?:en|au format|vers|(?:un|une) (?:fichier|document))(?: (?:de type|au format|en))? ' + MOTS_INCONNUS.source));
-  if (inc) return { inconnu: inc[1] };
-  return null;
-}
-/** Enlève l'introduction et la conclusion de politesse (« Voici le document : », « N'hésite pas… ») d'une réponse. */
-export function nettoyerPourFichier(content) {
-  let s = String(content || '').replace(/\r/g, '').trim();
-  const blocs = s.split(/\n{2,}/);
-  if (blocs.length > 1 && blocs[0].length < 220 && !/^\s*(#|\||[-*] |\d+[.)] |```)/.test(blocs[0]) && /(^|\s)(voici|voil[aà]|bien s[uû]r|d'accord|ok|parfait|avec plaisir|je te propose|ci-dessous|ci-apr[eè]s)|:\s*$/i.test(blocs[0])) blocs.shift();
-  while (blocs.length > 1) { const d = blocs[blocs.length - 1]; if (d.length < 260 && !/^\s*(#|\||```)/.test(d) && /(n'h[ée]site|j'esp[eè]re|si tu (veux|souhaites|as besoin)|souhaites-tu|veux-tu|tu peux (maintenant|le|la|les)|bonne (lecture|journ[ée]e)|dis-moi|n'oublie)/i.test(d)) blocs.pop(); else break; }
-  s = blocs.join('\n\n').trim();
-  // Une réponse entièrement dans un bloc de code (```markdown …```) : on garde l'intérieur
-  const seul = s.match(/^```(\w*)\n([\s\S]*?)```$/);
-  if (seul && !/^(json|xml|html|csv|srt)$/i.test(seul[1])) s = seul[2].trim();
-  return s;
-}
-// Markdown -> HTML (titres, listes, tableaux, gras, italique, code, liens) pour .html et pour un aperçu propre.
-function mdVersHtml(md) {
-  const enLigne = (x) => xml(x).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
-  const L = String(md).replace(/\r/g, '').split('\n'); let h = '', liste = '';
-  const fermer = () => { if (liste) { h += '</' + liste + '>\n'; liste = ''; } };
-  for (let i = 0; i < L.length; i++) {
-    const l = L[i];
-    if (/^```/.test(l)) { fermer(); let j = i + 1, c = []; while (j < L.length && !/^```/.test(L[j])) c.push(L[j++]); h += '<pre><code>' + xml(c.join('\n')) + '</code></pre>\n'; i = j; continue; }
-    if (/^\s*\|.*\|\s*$/.test(l)) { fermer(); let j = i, r = []; while (j < L.length && /^\s*\|.*\|\s*$/.test(L[j])) r.push(L[j++]);
-      const lignes = r.filter((x) => !/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(x)).map((x) => x.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
-      h += '<table>\n' + lignes.map((x, k) => '<tr>' + x.map((c) => (k ? '<td>' : '<th>') + enLigne(c) + (k ? '</td>' : '</th>')).join('') + '</tr>').join('\n') + '\n</table>\n'; i = j - 1; continue; }
-    const ti = l.match(/^(#{1,6})\s+(.*)$/); if (ti) { fermer(); h += '<h' + ti[1].length + '>' + enLigne(ti[2]) + '</h' + ti[1].length + '>\n'; continue; }
-    const pu = l.match(/^\s*[-*•]\s+(.*)$/), nu = l.match(/^\s*\d+[.)]\s+(.*)$/);
-    if (pu || nu) { const ty = pu ? 'ul' : 'ol'; if (liste !== ty) { fermer(); h += '<' + ty + '>\n'; liste = ty; } h += '<li>' + enLigne((pu || nu)[1]) + '</li>\n'; continue; }
-    fermer(); if (l.trim()) h += '<p>' + enLigne(l) + '</p>\n';
-  }
-  fermer(); return h;
-}
-function pageHtml(content, titre) {
-  const c = extractCode(content);
-  if (c && c.lang === 'html' && /<html|<body|<div|<p|<h1/i.test(c.code)) return c.code;
-  if (/^\s*<!doctype html|^\s*<html/i.test(content)) return String(content).trim();
-  return '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + xml(titre) + '</title>\n<style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;line-height:1.6;color:#1d1d1f}table{border-collapse:collapse;margin:12px 0}th,td{border:1px solid #ccc;padding:6px 10px;text-align:left}th{background:#f3f3f5}pre{background:#f5f5f7;padding:12px;overflow:auto;border-radius:8px}code{font-family:ui-monospace,Menlo,monospace}</style>\n</head>\n<body>\n' + mdVersHtml(content) + '</body>\n</html>\n';
-}
-async function makeOdt(content) {
-  const JSZip = await loadLib('jszip');
-  const ns = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2"';
-  const runs = (x) => String(x).split(/\*\*/).map((p, i) => p ? (i % 2 ? '<text:span text:style-name="Gras">' + xml(plain(p)) + '</text:span>' : xml(plain(p))) : '').join('');
-  const L = String(content).replace(/\r/g, '').replace(/```\w*\n?/g, '').split('\n'); let corps = '', nt = 0;
-  for (let i = 0; i < L.length; i++) {
-    if (/^\s*\|.*\|\s*$/.test(L[i])) { let j = i, r = []; while (j < L.length && /^\s*\|.*\|\s*$/.test(L[j])) r.push(L[j++]);
-      const lignes = r.filter((x) => !/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(x)).map((x) => x.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
-      const nc = Math.max(...lignes.map((x) => x.length)); nt++;
-      corps += '<table:table table:name="Tableau' + nt + '" table:style-name="Tab"><table:table-column table:number-columns-repeated="' + nc + '"/>' + lignes.map((x, k) => '<table:table-row>' + Array.from({ length: nc }, (_, q) => '<table:table-cell table:style-name="Cel" office:value-type="string"><text:p' + (k ? '' : ' text:style-name="Entete"') + '>' + runs(x[q] || '') + '</text:p></table:table-cell>').join('') + '</table:table-row>').join('') + '</table:table>';
-      i = j - 1; continue; }
-    const h = L[i].match(/^(#{1,6})\s*(.*)$/);
-    if (h) corps += '<text:h text:style-name="Titre' + Math.min(3, h[1].length) + '" text:outline-level="' + h[1].length + '">' + xml(plain(h[2])) + '</text:h>';
-    else if (!L[i].trim()) corps += '<text:p/>';
-    else corps += '<text:p>' + runs(L[i].replace(/^\s*[-*]\s+/, '• ').replace(/`/g, '')) + '</text:p>';
-  }
-  const styles = '<office:automatic-styles><style:style style:name="Gras" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>'
-    + [1, 2, 3].map((n) => '<style:style style:name="Titre' + n + '" style:family="paragraph"><style:paragraph-properties fo:margin-top="0.3cm" fo:margin-bottom="0.15cm"/><style:text-properties fo:font-size="' + [20, 16, 13][n - 1] + 'pt" fo:font-weight="bold"/></style:style>').join('')
-    + '<style:style style:name="Entete" style:family="paragraph"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="Tab" style:family="table"><style:table-properties style:width="16cm" table:align="left"/></style:style><style:style style:name="Cel" style:family="table-cell"><style:table-cell-properties fo:padding="0.1cm" fo:border="0.5pt solid #999999"/></style:style></office:automatic-styles>';
-  const zip = new JSZip();
-  zip.file('mimetype', 'application/vnd.oasis.opendocument.text', { compression: 'STORE' });
-  zip.file('META-INF/manifest.xml', '<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>');
-  zip.file('content.xml', '<?xml version="1.0" encoding="UTF-8"?><office:document-content ' + ns + '>' + styles + '<office:body><office:text>' + corps + '</office:text></office:body></office:document-content>');
-  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.oasis.opendocument.text' });
-}
-// PowerPoint : une diapo par titre (# ou ##) ou par séparateur « --- » ; titre + puces ; tableaux en lignes.
-function diapos(content) {
-  const L = String(content).replace(/\r/g, '').replace(/```\w*\n?/g, '').split('\n'), d = []; let cur = null;
-  const neuve = (t) => { cur = { titre: plain(t).trim(), lignes: [] }; d.push(cur); };
-  for (const l of L) {
-    const h = l.match(/^#{1,3}\s+(.*)$/);
-    if (h) { neuve(h[1]); continue; }
-    if (/^\s*-{3,}\s*$/.test(l)) { cur = null; continue; }
-    if (/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(l) || !l.trim()) continue;
-    if (!cur) neuve(d.length ? '' : (l.length < 90 ? l : 'Présentation'));
-    if (cur.lignes.length === 0 && cur.titre === plain(l).trim()) continue;
-    cur.lignes.push(/^\s*\|/.test(l) ? l.trim().replace(/^\||\|$/g, '').split('|').map((c) => plain(c).trim()).join('  ·  ') : plain(l.replace(/^\s*[-*•]\s+|^\s*\d+[.)]\s+/, '')).trim());
-  }
-  // Diapos trop chargées : coupées par 8 lignes
-  const out = []; for (const x of d) { if (!x.titre && !x.lignes.length) continue; for (let i = 0; i < Math.max(1, x.lignes.length); i += 8) out.push({ titre: x.titre + (i ? ' (suite)' : ''), lignes: x.lignes.slice(i, i + 8) }); }
-  return out.length ? out : [{ titre: 'Document', lignes: [plain(content).slice(0, 400)] }];
-}
-async function makePptx(content, titre) {
-  const JSZip = await loadLib('jszip'), D = diapos(content), zip = new JSZip();
-  const P = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
-  const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', rels = (l) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + l.map(([id, ty, cible]) => '<Relationship Id="' + id + '" Type="' + R + '/' + ty + '" Target="' + cible + '"/>').join('') + '</Relationships>';
-  const vide = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
-  const boite = (id, nom, x, y, cx, cy, paras) => '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + nom + '"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + x + '" y="' + y + '"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square"><a:normAutofit/></a:bodyPr><a:lstStyle/>' + paras + '</p:txBody></p:sp>';
-  const para = (txt, taille, gras, puce) => '<a:p>' + (puce ? '<a:pPr marL="342900" indent="-342900"><a:buFont typeface="Arial"/><a:buChar char="•"/><a:spcBef><a:spcPts val="600"/></a:spcBef></a:pPr>' : '') + '<a:r><a:rPr lang="fr-FR" sz="' + taille + '"' + (gras ? ' b="1"' : '') + ' dirty="0"><a:solidFill><a:srgbClr val="' + (gras ? '1F2A44' : '333333') + '"/></a:solidFill></a:rPr><a:t>' + xml(txt) + '</a:t></a:r></a:p>';
-  D.forEach((s, i) => {
-    const corps = s.lignes.length ? s.lignes.map((l) => para(l, 2000, false, true)).join('') : '<a:p><a:endParaRPr lang="fr-FR"/></a:p>';
-    zip.file('ppt/slides/slide' + (i + 1) + '.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ' + P + '><p:cSld><p:spTree>' + vide + boite(2, 'Titre', 457200, 342900, 8229600, 914400, para(s.titre || ' ', 3200, true, false)) + boite(3, 'Contenu', 457200, 1371600, 8229600, 4800600, corps) + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>');
-    zip.file('ppt/slides/_rels/slide' + (i + 1) + '.xml.rels', rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml']]));
-  });
-  const couleurs = [['dk1', '000000'], ['lt1', 'FFFFFF'], ['dk2', '1F2A44'], ['lt2', 'EEECE1'], ['accent1', '4F81BD'], ['accent2', 'C0504D'], ['accent3', '9BBB59'], ['accent4', '8064A2'], ['accent5', '4BACC6'], ['accent6', 'F79646'], ['hlink', '0000FF'], ['folHlink', '800080']].map(([n, v]) => '<a:' + n + '><a:srgbClr val="' + v + '"/></a:' + n + '>').join('');
-  const remp = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>', ligne = '<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>';
-  zip.file('ppt/theme/theme1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Onnaïa"><a:themeElements><a:clrScheme name="Onnaïa">' + couleurs + '</a:clrScheme><a:fontScheme name="Onnaïa"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Onnaïa"><a:fillStyleLst>' + remp + remp + remp + '</a:fillStyleLst><a:lnStyleLst>' + ligne + ligne + ligne + '</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>' + remp + remp + remp + '</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>');
-  zip.file('ppt/slideMasters/slideMaster1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster ' + P + '><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>' + vide + '</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>');
-  zip.file('ppt/slideMasters/_rels/slideMaster1.xml.rels', rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ['rId2', 'theme', '../theme/theme1.xml']]));
-  zip.file('ppt/slideLayouts/slideLayout1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout ' + P + ' type="blank" preserve="1"><p:cSld name="Vide"><p:spTree>' + vide + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>');
-  zip.file('ppt/slideLayouts/_rels/slideLayout1.xml.rels', rels([['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']]));
-  zip.file('ppt/presentation.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation ' + P + '><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>' + D.map((_, i) => '<p:sldId id="' + (256 + i) + '" r:id="rId' + (i + 3) + '"/>').join('') + '</p:sldIdLst><p:sldSz cx="9144000" cy="6858000" type="screen4x3"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
-  zip.file('ppt/_rels/presentation.xml.rels', rels([['rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'], ['rId2', 'theme', 'theme/theme1.xml'], ...D.map((_, i) => ['rId' + (i + 3), 'slide', 'slides/slide' + (i + 1) + '.xml'])]));
-  zip.file('docProps/core.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + xml(titre || 'Présentation') + '</dc:title><dc:creator>ONNAÏA</dc:creator></cp:coreProperties>');
-  zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
-  const ct = 'application/vnd.openxmlformats-officedocument.presentationml';
-  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="' + ct + '.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="' + ct + '.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="' + ct + '.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' + D.map((_, i) => '<Override PartName="/ppt/slides/slide' + (i + 1) + '.xml" ContentType="' + ct + '.slide+xml"/>').join('') + '</Types>');
-  return zip.generateAsync({ type: 'blob', mimeType: ct + '.presentation' });
-}
-// Sous-titres : un .srt déjà écrit est gardé ; « [00:12] texte » ou « 00:01:02 texte » est mis au format ; sinon : impossible.
-function makeSrt(content) {
-  const s = String(content).replace(/\r/g, '').replace(/```\w*\n?/g, '').trim();
-  const t2 = (sec) => { const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = Math.floor(sec % 60), ms = Math.round((sec % 1) * 1000); return [h, m, x].map((v) => String(v).padStart(2, '0')).join(':') + ',' + String(ms).padStart(3, '0'); };
-  const blocs = s.split(/\n{2,}/).filter((b) => /\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}/.test(b));
-  if (blocs.length) return blocs.map((b, i) => { const l = b.split('\n'); const k = l.findIndex((x) => x.includes('-->')); return (i + 1) + '\n' + l[k].replace(/\./g, ',').trim() + '\n' + l.slice(k + 1).join('\n').trim(); }).join('\n\n') + '\n';
-  const lignes = s.split('\n').map((l) => l.match(/^\s*\[?((?:\d{1,2}:)?\d{1,2}:\d{2})(?:[.,]\d+)?\]?\s*[-–:]?\s*(.+)$/)).filter(Boolean);
-  if (lignes.length < 1) throw new Error('aucun minutage dans cette réponse (il faut des temps comme 00:01:05 pour des sous-titres)');
-  const sec = (x) => x.split(':').reduce((a, v) => a * 60 + +v, 0);
-  return lignes.map((m, i) => { const d = sec(m[1]), f = i + 1 < lignes.length ? Math.max(d + 1, sec(lignes[i + 1][1])) : d + 4; return (i + 1) + '\n' + t2(d) + ' --> ' + t2(Math.min(f, d + 7)) + '\n' + plain(m[2]).trim(); }).join('\n\n') + '\n';
-}
-function makeXml(content, titre) {
-  const c = extractCode(content);
-  if (c && (c.lang === 'xml' || /^\s*</.test(c.code))) return c.code.trim() + '\n';
-  if (/^\s*<\?xml|^\s*<[a-zA-Z]/.test(content)) return String(content).trim() + '\n';
-  const T = extractTables(content);
-  if (!T.length) throw new Error('rien de structuré à mettre en XML ici (il faut un tableau ou du XML)');
-  const nomBalise = (x, i) => { const n = norm(x).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); return /^[a-z_]/.test(n) ? n : 'colonne' + (i + 1); };
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<' + (nomBalise(titre || 'donnees', 0) || 'donnees') + '>\n' + T.map((t) => { const en = t[0].map(nomBalise); return '  <tableau>\n' + t.slice(1).map((r) => '    <ligne>' + r.map((v, i) => '<' + (en[i] || 'colonne' + (i + 1)) + '>' + xml(plain(v)) + '</' + (en[i] || 'colonne' + (i + 1)) + '>').join('') + '</ligne>').join('\n') + '\n  </tableau>'; }).join('\n') + '\n</' + (nomBalise(titre || 'donnees', 0) || 'donnees') + '>\n';
-}
-function makeRtf(content) {
-  const esc = (x) => String(x).replace(/[\\{}]/g, (m) => '\\' + m).replace(/[\u0080-\uffff]/g, (ch) => '\\u' + (ch.charCodeAt(0) > 32767 ? ch.charCodeAt(0) - 65536 : ch.charCodeAt(0)) + '?');
-  const ligne = (l) => {
-    if (/^\s*\|.*\|\s*$/.test(l)) return l.trim().replace(/^\||\|$/g, '').split('|').map((c) => esc(plain(c).trim())).join('\\tab ') + '\\par';
-    const h = l.match(/^#{1,6}\s*(.*)$/);
-    return h ? '{\\b\\fs32 ' + esc(plain(h[1])) + '}\\par' : esc(plain(l).replace(/^\s*[-*]\s+/, '• ')) + '\\par';
-  };
-  const corps = String(content).replace(/\r/g, '').replace(/```\w*\n?/g, '').split('\n').filter((l) => !/^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(l)).map(ligne).join('\n');
-  return '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Calibri;}}\\fs24\n' + corps + '\n}';
-}
-
-export async function makeFile(fmt, content, title = 'onnaia', nomExact = '') {
-  const base = nomExact ? String(nomExact).replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'onnaia' : slug(title) + '-' + stamp();
-  const T = extractTables(content);
-  if (fmt === 'txt') return { blob: new Blob([plain(content)], { type: 'text/plain;charset=utf-8' }), name: base + '.txt' };
-  if (fmt === 'md') return { blob: new Blob([String(content)], { type: 'text/markdown;charset=utf-8' }), name: base + '.md' };
-  if (fmt === 'json') {
-    const j = extractJson(content);
-    if (!j) throw new Error('Aucun JSON valide dans cette réponse');
-    return { blob: new Blob([j], { type: 'application/json' }), name: base + '.json' };
-  }
-  if (fmt === 'code') {
-    const c = extractCode(content);
-    if (!c) throw new Error('Aucun bloc de code dans cette réponse');
-    return { blob: new Blob([c.code], { type: 'text/plain;charset=utf-8' }), name: 'code-' + stamp() + '.' + (LANG_EXT[c.lang] || 'txt') };
-  }
-  if (fmt === 'csv') {
-    if (!T.length) throw new Error('Aucun tableau dans cette réponse');
-    const q = c => '"' + String(plain(c)).replace(/"/g, '""') + '"';
-    const csv = T.map(t => t.map(r => r.map(q).join(';')).join('\r\n')).join('\r\n\r\n');
-    return { blob: new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), name: base + '.csv' };
-  }
-  if (fmt === 'xlsx') {
-    const X = await loadLib('xlsx');
-    const wb = X.utils.book_new();
-    const sheets = T.length ? T : [String(content).split('\n').map(l => [plain(l)])];
-    sheets.forEach((t, i) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(t.map(r => r.map(c => plain(c)))), 'Tableau ' + (i + 1)));
-    const out = X.write(wb, { bookType: 'xlsx', type: 'array' });
-    return { blob: new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name: base + '.xlsx' };
-  }
-  if (fmt === 'pdf') return { blob: await makePdf(content), name: base + '.pdf' };
-  if (fmt === 'docx') return { blob: await makeDocx(content), name: base + '.docx' };
-  if (fmt === 'html') return { blob: new Blob([pageHtml(content, title)], { type: 'text/html;charset=utf-8' }), name: base + '.html' };
-  if (fmt === 'odt') return { blob: await makeOdt(content), name: base + '.odt' };
-  if (fmt === 'ods') {
-    if (!T.length) throw new Error('Aucun tableau dans cette réponse');
-    const X = await loadLib('xlsx'), wb = X.utils.book_new();
-    T.forEach((t, i) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(t.map(r => r.map(c => plain(c)))), 'Tableau ' + (i + 1)));
-    return { blob: new Blob([X.write(wb, { bookType: 'ods', type: 'array' })], { type: 'application/vnd.oasis.opendocument.spreadsheet' }), name: base + '.ods' };
-  }
-  if (fmt === 'pptx') return { blob: await makePptx(content, title), name: base + '.pptx' };
-  if (fmt === 'srt') return { blob: new Blob([makeSrt(content)], { type: 'application/x-subrip;charset=utf-8' }), name: base + '.srt' };
-  if (fmt === 'xml') return { blob: new Blob([makeXml(content, title)], { type: 'application/xml;charset=utf-8' }), name: base + '.xml' };
-  if (fmt === 'rtf') return { blob: new Blob([makeRtf(content)], { type: 'application/rtf' }), name: base + '.rtf' };
-  throw new Error('Format inconnu : ' + fmt);
-}
-
-/** Enregistre un fichier : feuille de partage de l'iPhone (Enregistrer dans Fichiers) ou téléchargement. */
-export async function saveBlob(blob, name) {
-  try {
-    const file = new File([blob], name, { type: blob.type });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return 'share'; }
-  } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click();
-  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
-  return 'download';
-}
-
-// ---------- CRÉER des images (reconnaissance de la demande ; la génération passe par Puter ou Cloudflare Flux) ----------
-const IMG_REQ = /^(?:(?:peux|pourrais)[- ]tu\s+|(?:tu peux|pouvez[- ]vous|peux[- ]tu)\s+)?(?:me\s+)?(?:g[ée]n[èe]re[rz]?|cr[ée]e[rz]?|dessine[rz]?|fais|faire|fabrique[rz]?|imagine[rz]?|produis|produire|r[ée]alise[rz]?)(?:[- ]moi)?\s+(?:une?|des)\s+(?:image|photo|illustration|dessin|logo|affiche|portrait|paysage|visuel)s?\s*(?:de la |de l['’]|de |du |des |d['’]|sur |avec |montrant |repr[ée]sentant )?(.*)$/i;
-// « Dessine-moi un chat » : le verbe dessiner suffit, même sans le mot « image ».
-const DESSIN_REQ = /^(?:(?:peux|pourrais)[- ]tu\s+|tu peux\s+|pouvez[- ]vous\s+)?(?:me\s+)?dessine[rz]?(?:[- ]moi)?\s+(.{3,})$/i;
-export function parseImageRequest(text) {
-  const t = String(text).trim();
-  const mi = t.match(IMG_REQ), m = mi || t.match(DESSIN_REQ);
-  let p = m && m[1] ? m[1].replace(/[.!?\s]+$/, '').trim() : '';
-  // « une image simple d'une maison » : le style placé avant « de » rejoint la fin (« une maison, simple ») au lieu de « simple d'une maison »
-  const st = p.match(/^((?:tr[eè]s |assez |plut[oô]t )?(?:simple|r[ée]aliste|jolie?|belle?|beau|r[ée]elle?|dessin[ée]e?|minimaliste|color[ée]e?|mignonn?e?|dr[oô]le|en noir et blanc|en couleurs?|photor[ée]aliste|cartoon|artistique)(?: et [a-zéèêà]+)?)\s+(?:de |d['’]|du |des )(.+)$/i);
-  if (st) p = st[2].trim() + ', ' + st[1].trim();
-  // 3.6.3 (A-3) : logo, affiche, portrait… font partie de la demande : on les garde (« un logo simple pour un club de foot »,
-  // et non « simple pour un club de foot »). Icône et carte sont déjà gardées par le chemin du routeur.
-  const objet = mi ? t.match(/\b(une?|des)\s+((?:logo|affiche|portrait|ic[oô]ne|carte)s?)\b\s*(.*)$/i) : null;
-  if (objet) p = (objet[1] + ' ' + objet[2] + (objet[3] ? ' ' + objet[3] : '')).replace(/[.!?\s]+$/, '').trim();
-  return p.length >= 3 ? p : null;
-}
-export async function saveRemoteImage(url, name = 'onnaia-image.jpg') {
-  try {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await saveBlob(await r.blob(), name);
-  } catch (e) { window.open(url, '_blank'); return 'open'; }
-}
-
-// ---------- RECHERCHE WEB gratuite : Wikipédia + DuckDuckGo, recoupées ----------
-const STOP = new Set('qui quel quelle quels quelles quoi que est ete sont etait etaient le la les un une des de du d l a au aux en et ou dans sur pour par avec sans ce cet cette ces se sa son ses ca cela c il elle ils elles on y ne pas plus comment combien quand pourquoi dis moi donne peux tu me te nous vous mon ma mes ton ta tes s t j m n qu'.split(' '));
-export function searchQuery(text) {
-  const w = norm(text).replace(/[?!.,;:"«»()]/g, ' ').split(' ').filter(x => x && !STOP.has(x));
-  return w.join(' ').trim() || String(text);
-}
-export function isFactual(text) {
-  const n = norm(text);
-  if (n.length < 6 || n.length > 220) return false;
-  // (v2.5) Une question générale (« quelle est la différence entre… », « c'est quoi… ») va directement à l'IA, qui demande
-  // elle-même une recherche si elle en a besoin. On ne cherche d'avance que pour une personne précise (« qui est Marie Curie »).
-  if (/^qui (est|etait|sont|etaient) [a-z]/.test(n) && /\s[A-ZÀ-Ý][a-zà-ÿ]+/.test(String(text).replace(/^\s*\S+/, ''))) return true;
-  if (/\b(a gagne|ont gagne|remporte|a ete elu|a ete elue|est elu|est elue|qui a gagne)\b/.test(n) || /\b20(2[5-9]|3\d)\b/.test(n)) return true; // événement récent
-  return /\b(gagnant|gagnante|vainqueur|president|premier ministre|capitale|population|date de|ne le|nait|mort|decede|inventeur|auteur|realisateur|champion|record|superficie|fonde|cree en)\b/.test(n);
-}
-async function wikiSearch(q, timeout) {
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
-  try {
-    const r = await fetch('https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=2&gsrsearch=' + encodeURIComponent(q) + '&prop=extracts&exintro=1&explaintext=1&exsentences=4&format=json&origin=*', { signal: ctl.signal });
-    if (!r.ok) return null;
-    const d = await r.json();
-    const pages = Object.values((d.query && d.query.pages) || {}).sort((a, b) => (a.index || 9) - (b.index || 9));
-    const words = norm(q).split(' ').filter(w => w.length >= 4);
-    for (const p of pages) {
-      const hay = norm((p.title || '') + ' ' + (p.extract || ''));
-      if (p.extract && (!words.length || words.some(w => hay.includes(w)))) return { title: p.title, text: p.extract.slice(0, 700), url: 'https://fr.wikipedia.org/?curid=' + p.pageid };
-    }
-    return null;
-  } finally { clearTimeout(t); }
-}
-/** Recherche web réelle via le Worker (Tavily/Brave si configurés + réponse instantanée DuckDuckGo), puis Wikipédia en direct. */
-async function workerWeb(workerUrl, q, timeout, frais = false, actu = false) {
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout + 2500);
-  try {
-    const r = await fetch(workerUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'web', q, ...(frais ? { frais: true } : {}), ...(actu ? { actu: true } : {}) }), signal: ctl.signal });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r.json();
-  } finally { clearTimeout(t); }
-}
-/** La réponse dépend-elle du moment présent (personne en poste, dernier résultat, prix, actualité) ? */
-export function estFrais(text) {
-  const n = norm(text);
-  if (n.length < 6 || n.length > 260) return false;
-  return /\b(actuel|actuelle|actuels|actuelles|actuellement|en ce moment|a l heure actuelle|aujourd hui|cette (?:annee|semaine|saison)|ce mois ci|toujours en poste|en exercice|actualite|actualites|news|recemment)\b/.test(n)
-    || /\b(?:dernier|derniere|derniers|dernieres|prochain|prochaine)s? (?:ballon|vainqueur|gagnant|gagnante|champion|championne|resultat|resultats|match|matchs|election|elections|film|album|iphone|version|modele|episode|saison|nouvelle|nouvelles|sondage|record|seisme|tremblement|coupe|tournoi|grand prix|jeux|sortie|mise a jour|loi|reforme|budget|gouvernement|remaniement)\b/.test(n)
-    || /\bqui (?:est|sont) (?:le|la|l|les) (?:president|presidente|premier|premiere|ministre|ministres|pdg|patron|patronne|directeur|directrice|maire|champion|championne|entraineur|selectionneur|roi|reine|pape|chancelier|chanceliere)\b|\bqui (?:dirige|gouverne|preside)\b/.test(n)
-    || /\b(?:prix|cours|valeur|cotation) (?:du|de la|de l|des|d un|d une) (?:bitcoin|ethereum|crypto|action|actions|bourse|cac|or|argent|petrole|baril|essence|gazole|diesel|electricite|gaz|euro|dollar|livre|yen|immobilier|loyer)\b/.test(n)
-    || /\b(?:score|classement|resultat|resultats) (?:du|de la|de l|des) /.test(n);
-}
-// v3 : requetes = recherches supplémentaires reformulées par une IA (fusionnées, doublons retirés) ;
-// lire = nombre de pages lues en ENTIER via le relais (seuls leurs passages utiles sont gardés : peu de jetons, réponse complète).
-export async function searchWeb(question, { timeout = 6000, workerUrl = '', workerWebOk = false, frais = null, requetes = [], lire = 0 } = {}) {
-  let q = searchQuery(question);
-  // Actualité : on cherche avec l'année en cours, et le relais privilégie les pages récentes.
-  const fr = frais == null ? estFrais(question) : !!frais, an = String(new Date().getFullYear());
-  // « actualité du jour », « les infos », « quoi de neuf » : le relais cherche dans les articles de presse récents
-  const actu = /\b(actualite|actualites|actus?|infos? du jour|informations du jour|news|nouvelles du jour|dernieres nouvelles|quoi de neuf|ce qui se passe)\b/.test(norm(question));
-  // Un prix, un cours, un taux : « aujourd'hui » (l'année ramenait des prévisions au lieu du prix du jour).
-  const prix = /\b(prix|cours|cotation|taux|valeur|combien vaut|combien coute)\b/.test(norm(question));
-  if (fr && !actu && !q.includes(an)) q = (q + ' ' + (prix ? "aujourd'hui" : an)).trim();
-  // Mots-clés de la question : une recherche complémentaire ou un résultat qui n'en contient aucun est hors sujet.
-  const cles = searchQuery(question).split(' ').filter((x) => x.length >= 4 && !/^\d+$/.test(x));
-  const pertinent = (t) => !cles.length || cles.some((k) => norm(t).includes(k));
-  requetes = (requetes || []).map((x) => String(x || '').trim()).filter((x) => x.split(/\s+/).length >= 2 && pertinent(x));
-  const erreurs = {};
-  const [wiki, w] = await Promise.all([
-    wikiSearch(searchQuery(question), timeout).catch((e) => { erreurs.wikipedia = String(e && e.message || e); return null; }),
-    (workerUrl && workerWebOk ? workerWeb(workerUrl, q, timeout, fr, actu) : Promise.resolve(null)).catch((e) => { erreurs.web = String(e && e.message || e); return null; })
-  ]);
-  // Recherches reformulées : chaque résultat nouveau s'ajoute ; une page trouvée par plusieurs recherches remonte.
-  if (w && workerUrl && workerWebOk && requetes && requetes.length) {
-    const autres = await Promise.allSettled(requetes.slice(0, 3).map((x) => workerWeb(workerUrl, (fr && !prix && !String(x).includes(an) ? x + ' ' + an : x), timeout, fr, false)));
-    const score = new Map(); (w.resultats || []).forEach((x, i) => x && x.url && score.set(x.url, 1 / (i + 1.5)));
-    for (const a of autres) if (a.status === 'fulfilled' && a.value && Array.isArray(a.value.resultats)) a.value.resultats.forEach((x, i) => { if (!x || !x.url || !pertinent((x.titre || '') + ' ' + (x.extrait || '') + ' ' + x.url)) return; if (!score.has(x.url)) (w.resultats ||= []).push(x); score.set(x.url, (score.get(x.url) || 0) + 1 / (i + 1.5)); });
-    w.resultats = (w.resultats || []).sort((a, b) => (score.get(b.url) || 0) - (score.get(a.url) || 0)).slice(0, 8);
-  }
-  // Lecture des meilleures pages en entier (en parallèle) : si une page ne s'ouvre pas, son extrait suffit.
-  if (w && lire > 0 && workerUrl && Array.isArray(w.resultats)) {
-    const tops = w.resultats.filter((x) => x && x.url).slice(0, lire);
-    const pages = await Promise.allSettled(tops.map((x) => readPage(workerUrl, x.url, 9000)));
-    pages.forEach((p, i) => { const t = p.status === 'fulfilled' && p.value && !p.value.erreur && p.value.texte; if (t) tops[i].extrait = passagesUtilesWeb(t, question + ' ' + (requetes || []).join(' '), 2600); });
-  }
-  const ddg = w && w.instantane ? { text: w.instantane.texte, source: w.instantane.source || '', url: w.instantane.url || '' } : null;
-  const web = w && Array.isArray(w.resultats) ? w.resultats.filter((x) => x && x.url && x.extrait) : [];
-  // Une seule liste numérotée [1], [2]… : la même pour l'IA (qui cite les numéros) et pour l'affichage des sources.
-  const items = [];
-  web.forEach((x) => items.push({ t: x.titre || x.url, u: x.url, site: hote(x.url), date: x.date || '', texte: x.extrait }));
-  if (wiki) items.push({ t: 'Wikipédia — ' + wiki.title, u: wiki.url, site: 'fr.wikipedia.org', date: '', texte: wiki.text });
-  if (ddg) items.push({ t: ddg.source || 'DuckDuckGo', u: ddg.url || '', site: ddg.url ? hote(ddg.url) : 'duckduckgo.com', date: '', texte: ddg.text });
-  const jour = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-  // 3.9.2 (relais v21) : réserve de recherche web du jour atteinte → Wikipédia et DuckDuckGo seulement ; l'IA le dit simplement
-  const reserveWeb = !!(w && w.reserve_epuisee);
-  const sources = items.filter((x) => x.u).map((x) => ({ t: x.t, u: x.u }));
-  const lignes = items.map((x, i) => '[' + (i + 1) + '] ' + x.t + ' (' + x.site + (x.date ? ', publié le ' + dateFr(x.date) : '') + ') : ' + x.texte);
-  return {
-    wiki, ddg, web, sources, erreurs, found: items.length, frais: fr,
-    summary: '📖 Wikipédia ' + (wiki ? '✓' : '✗') + ' · 🌐 Web ' + (web.length ? '✓ (' + web.length + ')' : '✗') + ' · 🦆 DuckDuckGo ' + (ddg ? '✓' : '✗'),
-    context: (items.length ? "Résultats de la recherche Internet faite par Onnaïa aujourd'hui (" + jour + "), numérotés :\n" + lignes.join('\n') + "\n\nConsigne : appuie ta réponse sur ces sources et cite-les par leur numéro entre crochets, comme [1] ou [2][3], juste après l'information. " + (fr ? "La question porte sur la situation ACTUELLE : des sources anciennes peuvent décrire une situation dépassée ; donne la priorité à l'information la plus récente (datée, ou présentée comme actuelle par une source récente), et précise sa date si tu la connais. " : "") + "Si les sources se contredisent, dis-le et explique laquelle est la plus fiable ; si elles ne répondent pas à la question, dis-le clairement. N'invente rien qui ne soit pas dans les sources." : '') + (reserveWeb ? "\n\nNote : la recherche web complète d’Onnaïa est en pause pour aujourd'hui (réserve du jour atteinte) ; seules les sources gratuites ci-dessus ont été consultées. Dis-le en une courte phrase si l'information risque d'être incomplète ou datée." : '')
-  };
-}
-
-// Les paragraphes d'une page les plus utiles pour la question, dans un budget de caractères (le reste n'est pas envoyé).
-function passagesUtilesWeb(texte, demande, budget) {
-  const mots = new Set(norm(demande).split(' ').filter((m) => m.length > 3));
-  const paras = String(texte || '').split(/\n{2,}|\n(?=#)/).map((p) => p.trim()).filter((p) => p.length > 40);
-  if (paras.join('\n\n').length <= budget) return paras.join('\n\n');
-  const note = paras.map((p, i) => { const m = norm(p).split(' '); let s = 0; for (const x of m) if (mots.has(x)) s++; return { i, p, s: s / Math.sqrt(m.length + 5) + (i < 3 ? 0.3 : 0) + (/\b(19|20)\d\d\b/.test(p) ? 0.15 : 0) }; });
-  const garde = []; let t = 0; for (const x of note.sort((a, b) => b.s - a.s)) { if (t + x.p.length > budget) continue; garde.push(x); t += x.p.length; if (t > budget * 0.95) break; }
-  return garde.sort((a, b) => a.i - b.i).map((x) => x.p).join('\n[…]\n');
-}
-const hote = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-const dateFr = (d) => { const x = new Date(d); return isNaN(x) ? String(d).slice(0, 20) : x.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); };
-/** Lit une page web (adresse collée par l'utilisateur) via le Worker. -> { url, titre, texte } ou { erreur } */
-export async function readPage(workerUrl, adresse, timeout = 12000) {
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
-  try {
-    const r = await fetch(workerUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'page', url: adresse }), signal: ctl.signal });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.erreur) return { erreur: j.erreur || j.error || 'page illisible' };
-    return j;
-  } catch (e) { return { erreur: e && e.name === 'AbortError' ? 'délai dépassé' : 'page injoignable' }; }
-  finally { clearTimeout(t); }
-}
-export const urlDans = (t) => { const m = String(t).match(/https?:\/\/[^\s<>"')\]]+/i); return m ? m[0].replace(/[.,;:!?]+$/, '') : null; };
-/** La question demande-t-elle une information fraîche ou une recherche explicite ? */
-export function needsWeb(text) {
-  const n = norm(text);
-  if (n.length < 6 || n.length > 260) return false;
-  if (/\b(cherche|recherche|trouve|va chercher|regarde)\b.*\b(web|internet|google|en ligne|sur le net)\b/.test(n) || /\bsur (le )?(web|internet|net)\b/.test(n)) return true;
-  return /\b(actualite|actualites|news|dernieres nouvelles|aujourd hui|en ce moment|actuellement|cette semaine|ce mois|cette annee|derniere version|dernier(e)? (sorti|film|album|resultat)|prix (de|du|des)|cours (de|du)|resultat(s)? (du|de la|des)|score (du|de|des)|classement|sorti en 202\d)\b/.test(n);
-}
+`);const o=n.map((l,a)=>{const p=P(l).split(" ");let m=0;for(const u of p)i.has(u)&&m++;return{i:a,p:l,s:m/Math.sqrt(p.length+5)+(a<3?.3:0)+(/\b(19|20)\d\d\b/.test(l)?.15:0)}}),s=[];let c=0;for(const l of o.sort((a,p)=>p.s-a.s))if(!(c+l.p.length>e)&&(s.push(l),c+=l.p.length,c>e*.95))break;return s.sort((l,a)=>l.i-a.i).map(l=>l.p).join(`
+[\u2026]
+`)}const X=r=>{try{return new URL(r).hostname.replace(/^www\./,"")}catch{return""}},Ee=r=>{const t=new Date(r);return isNaN(t)?String(r).slice(0,20):t.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})};async function Fe(r,t,e=12e3){const i=new AbortController,n=setTimeout(()=>i.abort(),e);try{const o=await fetch(r,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"page",url:t}),signal:i.signal}),s=await o.json().catch(()=>({}));return!o.ok||s.erreur?{erreur:s.erreur||s.error||"page illisible"}:s}catch(o){return{erreur:o&&o.name==="AbortError"?"d\xE9lai d\xE9pass\xE9":"page injoignable"}}finally{clearTimeout(n)}}const Ie=r=>{const t=String(r).match(/https?:\/\/[^\s<>"')\]]+/i);return t?t[0].replace(/[.,;:!?]+$/,""):null};function _e(r){const t=P(r);return t.length<6||t.length>260?!1:/\b(cherche|recherche|trouve|va chercher|regarde)\b.*\b(web|internet|google|en ligne|sur le net)\b/.test(t)||/\bsur (le )?(web|internet|net)\b/.test(t)?!0:/\b(actualite|actualites|news|dernieres nouvelles|aujourd hui|en ce moment|actuellement|cette semaine|ce mois|cette annee|derniere version|dernier(e)? (sorti|film|album|resultat)|prix (de|du|des)|cours (de|du)|resultat(s)? (du|de la|des)|score (du|de|des)|classement|sorti en 202\d)\b/.test(t)}export{$e as FORMATS_FICHIER,Ce as analyzeDoc,Ae as demandeDeFichier,Pe as estFrais,Me as exportFormats,A as extractCode,U as extractJson,O as extractTables,K as htmlVersMd,Be as isFactual,F as loadLib,qe as makeFile,_e as needsWeb,Re as nettoyerPourFichier,Ne as ocrImage,ze as parseImageRequest,ke as readDoc,Fe as readPage,we as saveBlob,Oe as saveRemoteImage,I as searchQuery,De as searchWeb,B as tableauMd,Ie as urlDans};

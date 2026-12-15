@@ -1,133 +1,16 @@
-// reunion.js — Mode réunion (3.8.0) : logique pure, sans écran ni réseau (testée seule).
-// Recollage des morceaux de transcription qui se chevauchent, découpage d'une longue transcription,
-// consignes envoyées à l'IA pour le compte rendu, durée lisible.
+const S=60,q=4,M=t=>String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\p{L}\p{N}]+/gu,"");function A(t,e){const n=String(t||"").trim(),i=String(e||"").trim();if(!n)return i;if(!i)return n;const s=n.split(/\s+/),a=i.split(/\s+/),c=r=>r.map((o,f)=>[M(o),f]).filter(([o])=>o),u=c(s),m=c(a),p=u.map(([r])=>r),d=m.map(([r])=>r),g=Math.max(0,p.length-40);for(let r=0;r<=3&&r<d.length;r++)for(let o=Math.min(15,d.length-r);o>=3;o--){const f=d.slice(r,r+o).join(" ");for(let l=p.length-o;l>=g;l--)if(p.slice(l,l+o).join(" ")===f)return[...s.slice(0,u[l][1]),...a.slice(m[r][1])].join(" ")}return n+" "+i}function R(t){t=Math.max(0,Math.round(+t||0));const e=Math.floor(t/3600),n=Math.floor(t%3600/60),i=t%60;return e?e+" h "+String(n).padStart(2,"0")+" min":n?n+" min"+(i?" "+String(i).padStart(2,"0")+" s":""):i+" s"}function v(t){t=Math.max(0,Math.floor(+t||0));const e=Math.floor(t/3600),n=Math.floor(t%3600/60),i=t%60;return(e?e+":":"")+String(n).padStart(2,"0")+":"+String(i).padStart(2,"0")}const x=12e3;function E(t,e=x){const n=String(t||"").trim();if(n.length<=e)return n?[n]:[];const i=[];let s=0;for(;s<n.length;){let a=Math.min(n.length,s+e);if(a<n.length){const c=n.slice(s+Math.floor(e*.7),a),u=Math.max(c.lastIndexOf(". "),c.lastIndexOf("? "),c.lastIndexOf("! "));u>=0&&(a=s+Math.floor(e*.7)+u+1)}i.push(n.slice(s,a).trim()),s=a}return i.filter(Boolean)}const h="R\xE8gles : \xE9cris en fran\xE7ais ; n'invente rien qui ne soit pas dans la transcription ; la transcription automatique peut contenir des mots mal entendus, corrige-les seulement si le sens est \xE9vident ; les intervenants ne sont pas identifi\xE9s automatiquement : cite un nom seulement s'il est dit dans la r\xE9union, sinon \xE9cris \xAB un participant \xBB.";function C(t,e,n){return"Voici la partie "+e+" sur "+n+` de la transcription d'une r\xE9union. Prends des notes compl\xE8tes et factuelles en Markdown : sujets abord\xE9s, chiffres et dates cit\xE9s, d\xE9cisions prises, t\xE2ches confi\xE9es (qui, quoi, quand), questions rest\xE9es ouvertes. Pas d'introduction ni de conclusion.
+`+h+`
 
-// Morceaux audio : 60 s chacun, dont 4 s reprises du morceau précédent (un mot coupé entre deux morceaux est entendu en entier).
-export const MORCEAU_S = 60;
-export const CHEVAUCHEMENT_S = 4;
+Transcription (partie `+e+`) :
+`+t}function b(t,{date:e="",duree:n="",notes:i=!1}={}){return"R\xE9dige le compte rendu professionnel de cette r\xE9union"+(e?" ("+e+(n?", dur\xE9e "+n:"")+")":"")+`, en Markdown, exactement avec ces parties :
+# Compte rendu \u2014 (un titre court qui dit le sujet de la r\xE9union)
+## R\xE9sum\xE9 (3 \xE0 5 lignes)
+## Points abord\xE9s (liste, les informations importantes et les chiffres)
+## D\xE9cisions (liste ; \xE9cris \xAB Aucune d\xE9cision formelle \xBB s'il n'y en a pas)
+## T\xE2ches (un tableau Markdown | Qui | Quoi | Quand | ; \xAB \xE0 pr\xE9ciser \xBB si ce n'est pas dit ; \xE9cris \xAB Aucune t\xE2che \xBB s'il n'y en a pas)
+## Questions en suspens (liste ; omets cette partie s'il n'y en a pas)
+`+h+`
 
-const mot = (w) =>
-  String(w)
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, "");
-
-/**
- * Recolle le texte d'un nouveau morceau à la transcription déjà reçue, sans répéter la partie entendue deux fois.
- * On cherche le début du nouveau morceau dans la fin du texte précédent ; la version du nouveau morceau est gardée
- * (elle a plus de contexte, donc des mots plus justes). Sans recouvrement trouvé : simple ajout.
- */
-export function recoller(precedent, nouveau) {
-  const a = String(precedent || "").trim(),
-    b = String(nouveau || "").trim();
-  if (!a) return b;
-  if (!b) return a;
-  const A = a.split(/\s+/),
-    B = b.split(/\s+/);
-  // Mots comparables (sans la ponctuation seule, comme « ? »), avec leur place dans le texte d'origine
-  const vrais = (l) => l.map((w, i) => [mot(w), i]).filter(([w]) => w);
-  const Av = vrais(A),
-    Bv = vrais(B),
-    An = Av.map(([w]) => w),
-    Bn = Bv.map(([w]) => w);
-  const debutFen = Math.max(0, An.length - 40); // le chevauchement (4 s) fait au plus une quinzaine de mots ; marge large
-  // On saute au plus 3 mots du début du nouveau morceau (souvent mal entendus car coupés)
-  for (let saut = 0; saut <= 3 && saut < Bn.length; saut++) {
-    for (let k = Math.min(15, Bn.length - saut); k >= 3; k--) {
-      const aiguille = Bn.slice(saut, saut + k).join(" ");
-      for (let j = An.length - k; j >= debutFen; j--) {
-        if (An.slice(j, j + k).join(" ") === aiguille)
-          return [...A.slice(0, Av[j][1]), ...B.slice(Bv[saut][1])].join(" ");
-      }
-    }
-  }
-  return a + " " + b;
-}
-
-/** Durée lisible : 75 → « 1 min 15 s », 3725 → « 1 h 02 min ». */
-export function dureeLisible(s) {
-  s = Math.max(0, Math.round(+s || 0));
-  const h = Math.floor(s / 3600),
-    m = Math.floor((s % 3600) / 60),
-    r = s % 60;
-  if (h) return h + " h " + String(m).padStart(2, "0") + " min";
-  if (m) return m + " min" + (r ? " " + String(r).padStart(2, "0") + " s" : "");
-  return r + " s";
-}
-
-/** Chronomètre : 75 → « 01:15 », 3725 → « 1:02:05 ». */
-export function chrono(s) {
-  s = Math.max(0, Math.floor(+s || 0));
-  const h = Math.floor(s / 3600),
-    m = Math.floor((s % 3600) / 60),
-    r = s % 60;
-  return (h ? h + ":" : "") + String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
-}
-
-// Une IA gratuite ne lit pas une réunion d'une heure d'un coup (≈ 55 000 caractères) : on la découpe en parties,
-// coupées à la fin d'une phrase, puis chaque partie est résumée en notes avant le compte rendu final.
-export const TAILLE_PARTIE = 12000;
-
-export function decouper(texte, taille = TAILLE_PARTIE) {
-  const t = String(texte || "").trim();
-  if (t.length <= taille) return t ? [t] : [];
-  const parties = [];
-  let i = 0;
-  while (i < t.length) {
-    let fin = Math.min(t.length, i + taille);
-    if (fin < t.length) {
-      const zone = t.slice(i + Math.floor(taille * 0.7), fin),
-        p = Math.max(zone.lastIndexOf(". "), zone.lastIndexOf("? "), zone.lastIndexOf("! "));
-      if (p >= 0) fin = i + Math.floor(taille * 0.7) + p + 1;
-    }
-    parties.push(t.slice(i, fin).trim());
-    i = fin;
-  }
-  return parties.filter(Boolean);
-}
-
-const REGLES =
-  "Règles : écris en français ; n'invente rien qui ne soit pas dans la transcription ; la transcription automatique peut contenir des mots mal entendus, corrige-les seulement si le sens est évident ; les intervenants ne sont pas identifiés automatiquement : cite un nom seulement s'il est dit dans la réunion, sinon écris « un participant ».";
-
-/** Consigne pour résumer UNE partie d'une longue réunion en notes (étape intermédiaire). */
-export function consigneNotes(partie, n, total) {
-  return (
-    "Voici la partie " +
-    n +
-    " sur " +
-    total +
-    " de la transcription d'une réunion. Prends des notes complètes et factuelles en Markdown : sujets abordés, chiffres et dates cités, décisions prises, tâches confiées (qui, quoi, quand), questions restées ouvertes. Pas d'introduction ni de conclusion.\n" +
-    REGLES +
-    "\n\nTranscription (partie " +
-    n +
-    ") :\n" +
-    partie
-  );
-}
-
-/** Consigne du compte rendu final (à partir de la transcription courte, ou des notes de chaque partie). */
-export function consigneCompteRendu(matiere, { date = "", duree = "", notes = false } = {}) {
-  return (
-    "Rédige le compte rendu professionnel de cette réunion" +
-    (date ? " (" + date + (duree ? ", durée " + duree : "") + ")" : "") +
-    ", en Markdown, exactement avec ces parties :\n" +
-    "# Compte rendu — (un titre court qui dit le sujet de la réunion)\n" +
-    "## Résumé (3 à 5 lignes)\n" +
-    "## Points abordés (liste, les informations importantes et les chiffres)\n" +
-    "## Décisions (liste ; écris « Aucune décision formelle » s'il n'y en a pas)\n" +
-    "## Tâches (un tableau Markdown | Qui | Quoi | Quand | ; « à préciser » si ce n'est pas dit ; écris « Aucune tâche » s'il n'y en a pas)\n" +
-    "## Questions en suspens (liste ; omets cette partie s'il n'y en a pas)\n" +
-    REGLES +
-    "\n\n" +
-    (notes ? "Notes prises sur chaque partie de la réunion :\n" : "Transcription :\n") +
-    matiere
-  );
-}
-
-/** Titre du compte rendu (1er titre Markdown), sans « Compte rendu — ». */
-export function titreCompteRendu(md, defaut = "Réunion") {
-  const l = String(md || "").match(/^#\s+(.+)$/m);
-  const t = l ? l[1].replace(/^compte[- ]rendu\s*[—–:-]\s*/i, "").replace(/[*_`]/g, "").trim() : "";
-  return (t || defaut).slice(0, 70);
-}
+`+(i?`Notes prises sur chaque partie de la r\xE9union :
+`:`Transcription :
+`)+t}function j(t,e="R\xE9union"){const n=String(t||"").match(/^#\s+(.+)$/m);return((n?n[1].replace(/^compte[- ]rendu\s*[—–:-]\s*/i,"").replace(/[*_`]/g,"").trim():"")||e).slice(0,70)}export{q as CHEVAUCHEMENT_S,S as MORCEAU_S,x as TAILLE_PARTIE,v as chrono,b as consigneCompteRendu,C as consigneNotes,E as decouper,R as dureeLisible,A as recoller,j as titreCompteRendu};
