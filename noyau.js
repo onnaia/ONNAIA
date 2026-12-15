@@ -305,9 +305,9 @@ export class Noyau {
     if (this.relais && this.version >= 3) for (const [four, l] of Object.entries(COMMUNS)) { if (four !== "cloudflare" && !this.caps[four]) continue; for (const [m, niv, lat] of l) this.registre.ajouter(four, m, { type: "commun", niveaux: niv, lat }); }
     for (const p of this.perso) for (const m of p.modeles || []) this.registre.ajouter("perso:" + p.nom, m.id, { type: "perso", url: p.url, meta: m.meta || {} });
     this.registre.sauver();
-    const embed = this.relais && this.caps.embed ? async (textes) => { const r = await this.ff(this.relais, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "embed", textes }) }); if (!r.ok) throw await erreurHttp(r, "relais"); return (await r.json()).vecteurs; } : null;
     const memo = this.routeur && this.routeur.memo;
-    this.routeur = new RouteurSens({ embed, arbitre: (messages) => this.arbitrer(messages), stock: this.stock, modele: embed ? "bge-m3" : "aucun", modeleLocal: true });
+    // Routeur : ONNAÏA_ROUTEUR (modèle maison local) en principal, filet mots-clés local le temps du chargement. Plus d'embeddings relais.
+    this.routeur = new RouteurSens({ stock: this.stock, modele: "local", modeleLocal: true });
     if (memo) this.routeur.memo = memo;
   }
   /** Fournisseur personnel : lit sa liste de modèles (directement, sinon via le relais) et les range tous dans le registre. */
@@ -413,11 +413,6 @@ export class Noyau {
     });
   }
   // ---------- routeur ----------
-  async arbitrer(messages) {
-    const l = this.classer({ niveau: 4 }, { rapide: true });
-    const r = await this.course(l.slice(0, 4), messages, { maxTokens: 300, effort: "low", timeoutMs: 3000, relanceMs: 1500, onToken: () => {} });
-    return r.texte;
-  }
   async decider(texte, precedent = "") {
     if (!this.routeur) return null;
     const garde = new Promise((r) => setTimeout(() => r(null), 3500));

@@ -146,20 +146,7 @@ export class OnnaiaCorpsV12 extends OnnaiaCorpsV11 {
     this._byokWorker = workerUrl && workerCaps && workerCaps.byok ? workerUrl : "";
     // Relais v13+ : le flux est transmis tel quel (« brut »), sans calcul dans le relais (sinon coupé sur les longues réponses).
     this._fluxBrut = Number(workerVersion) >= 13;
-    // ROUTEUR PAR LE SENS : embeddings du relais (bge-m3) + petite IA rapide qui arbitre en cas de doute
-    const embedRelais =
-      workerUrl && workerCaps && workerCaps.embed && ff
-        ? async (textes) => {
-            const r = await ff(workerUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: "embed", textes }),
-            });
-            if (!r.ok) throw new Error("embed " + r.status);
-            const j = await r.json();
-            return j.vecteurs;
-          }
-        : null;
+    // ROUTEUR : ONNAÏA_ROUTEUR (modèle maison, dans le navigateur) en principal ; filet mots-clés local le temps du chargement.
     const stock = {
       lire: (k) => {
         try {
@@ -177,10 +164,8 @@ export class OnnaiaCorpsV12 extends OnnaiaCorpsV11 {
     };
     const ancien = this.routeurSens;
     this.routeurSens = new RouteurSens({
-      embed: embedRelais,
-      arbitre: (messages) => this.arbitrer(messages),
       stock,
-      modele: embedRelais ? "bge-m3" : "aucun",
+      modele: "local",
       modeleLocal: true, // ONNAÏA_ROUTEUR : modèle maison dans le navigateur (prioritaire, sans relais)
     });
     if (ancien && ancien.memo) this.routeurSens.memo = ancien.memo;
@@ -741,35 +726,6 @@ export class OnnaiaCorpsV12 extends OnnaiaCorpsV11 {
       return true;
     } catch {
       return false;
-    }
-  }
-  // ÉCONOMIE DES QUOTAS (v2.0) : longueur maximale adaptée à la question et raisonnement caché réduit (modèles gpt-oss)
-  // Arbitre du routeur : la plus rapide des IA correctes, réponse très courte (un mot).
-  async arbitrer(messages) {
-    const avant = this.annuaire.reglage;
-    this.annuaire.reglage = {
-      niveau: 3,
-      budget: 2,
-      difficulte: "simple",
-      maxTokens: 300,
-      effort: "low",
-      raison: "choix de la catégorie",
-    };
-    // 3.6.3 (C-3) : l'arbitre est Granite 4.0 Micro (Cloudflare, environ 17 fois moins cher que Llama 3.3 70B) ; Llama 3.3 70B reste en secours.
-    try {
-      const r = await this.annuaire.appelerViaAnnuaire({
-        fonctionnalite: "general",
-        messages,
-        rapide: true,
-        timeoutMs: 3000,
-        relanceMs: 1500,
-        onToken: () => {},
-        devant: ["cf-ibm-granite-granite-4-0-h-micro", "cf-meta-llama-3-3-70b-instruct-fp8-fast"],
-      });
-      return String(r.texte || "");
-    } finally {
-      // en flux : même chemin que le chat
-      this.annuaire.reglage = avant;
     }
   }
   /** Décision du routeur par le sens (null si indisponible : l'appli garde ses règles). Jamais plus de 3,5 s. */

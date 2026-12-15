@@ -1,11 +1,11 @@
-// ONNAÏA — ROUTEUR PAR LE SENS. Il décide, pour chaque message, quelle sorte d'IA répond, à quel niveau, s'il faut chercher
+// ONNAÏA — ROUTEUR. Il décide, pour chaque message, quelle sorte d'IA répond, à quel niveau, s'il faut chercher
 // sur Internet et s'il s'agit d'une action de l'appli (minuteur, mail, agenda, mini-appli, image).
-// 1. Embeddings : le « sens » du message est comparé à la banque d'exemples (routage-exemples.js + exemples appris).
-//    Les 4 catégories les plus proches sont retenues ; si l'une domine nettement, la décision est prise (rien d'autre à payer).
-// 2. Arbitre : sinon, une petite IA rapide choisit parmi ces 4 seulement (consigne courte = peu de jetons).
-// 3. Secours : sans embeddings → arbitre sur toutes les catégories ; sans arbitre → le plus proche ; sans rien → null
-//    (l'appli garde alors ses anciennes règles). Une décision déjà prise pour la même phrase est réutilisée.
-import { CATEGORIES, EXEMPLES } from "./routage-exemples.js";
+// Seul routeur : ONNAÏA_ROUTEUR (modèle maison, dans le navigateur). Local, instantané, sans relais, dès qu'il est chargé.
+// Le chargement (tout premier lancement) est court et ne se fait qu'une fois ; en attendant, decider renvoie null et l'appli
+// garde son réglage par défaut. Une décision déjà prise pour la même phrase est réutilisée.
+// (Les helpers d'embeddings plus bas — voisins, compresser… — restent exportés pour les outils/tests de l'éditeur mais ne sont plus
+//  sur le chemin de décision : l'ancien routeur par embeddings + arbitre a été retiré au profit du modèle maison.)
+import { CATEGORIES } from "./routage-exemples.js";
 
 // Règles courtes, données à l'arbitre seulement pour les catégories en lice
 export const REGLES = {
@@ -61,40 +61,21 @@ export class RouteurSens {
    * embed(textes) -> Promise<number[][]> | null ; arbitre(messages) -> Promise<string> | null
    * stock : { lire(cle), ecrire(cle, valeur) } (localStorage par défaut) ; exemplesAppris : [[phrase, catégorie]…]
    */
-  constructor({ embed = null, arbitre = null, stock = null, modele = "defaut", exemples = EXEMPLES, modeleLocal = false, modeleOpt = null } = {}) {
-    this.exemples = exemples; this.embed = embed; this.arbitre = arbitre; this.modele = modele; this.stock = stock; this.memo = new Map(); this.banque = null; this.prepa = null;
+  constructor({ stock = null, modele = "local", modeleLocal = false, modeleOpt = null } = {}) {
+    this.modele = modele; this.stock = stock; this.memo = new Map();
     this.modeleLocal = modeleLocal; this.modeleOpt = modeleOpt; this._classeur = null; this._last = null;
-    // ONNAÏA_ROUTEUR local : chargé paresseusement, en tâche de fond. Un échec laisse l'ancien routeur en place.
+    // ONNAÏA_ROUTEUR local : chargé paresseusement, en tâche de fond. Tant qu'il n'est pas prêt, le filet mots-clés route.
     if (modeleLocal) { try { import("./routeur-modele.js").then((m) => { this._classeur = m.creerClasseurLocal(modeleOpt || {}); this._classeur.amorcer(); }).catch(() => {}); } catch {} }
   }
   _noter(q, cat) { if (q && cat) this._last = { texte: q, cat }; }
   _lire(k, d) { try { const v = this.stock && this.stock.lire(k); return v == null ? d : v; } catch { return d; } }
   _ecrire(k, v) { try { this.stock && this.stock.ecrire(k, v); } catch {} }
-  /** Banque de vecteurs (calculée une fois par modèle d'embeddings, puis gardée). */
-  async preparer() {
-    if (this.banque) return this.banque;
-    if (!this.embed) return null;
-    return (this.prepa ??= (async () => {
-      const appris = this._lire("routeur_appris", []);
-      const exemples = [...this.exemples, ...appris.filter((x) => Array.isArray(x) && CATEGORIES[x[1]])];
-      const cle = "routeur_banque_" + this.modele, garde = this._lire(cle, null);
-      const deja = new Map(garde && garde.v === 2 ? garde.l.map((x) => [x.t, x]) : []);
-      const manque = exemples.filter(([t]) => !deja.has(t)).map(([t]) => t);
-      for (let i = 0; i < manque.length; i += 90) {
-        const vs = await this.embed(manque.slice(i, i + 90)); if (!vs || vs.length !== Math.min(90, manque.length - i)) throw new Error("embeddings indisponibles");
-        vs.forEach((v, k) => deja.set(manque[i + k], { t: manque[i + k], ...compresser(v) }));
-      }
-      const l = exemples.map(([t, c]) => ({ t, c, ...deja.get(t) })).filter((x) => x.b);
-      this._ecrire(cle, { v: 2, l: l.map(({ t, m, b }) => ({ t, m, b })) });
-      this.banque = l.map((x) => ({ t: x.t, c: x.c, v: decompresser(x) }));
-      return this.banque;
-    })().catch((e) => { this.prepa = null; throw e; }));
-  }
-  /** Retient un exemple approuvé (👍, comparaison gagnée) : le routeur s'améliore avec l'usage. */
+  /** Pré-chargement du modèle (compatibilité : l'ancien pré-calcul relais a été retiré). */
+  async preparer() { try { this._classeur && this._classeur.amorcer && this._classeur.amorcer(); } catch {} return null; }
+  /** Retient un exemple approuvé (👍, comparaison gagnée) pour les prochains entraînements du modèle maison. */
   apprendre(phrase, cat) {
     const t = String(phrase || "").trim(); if (!t || t.length > 300 || !CATEGORIES[cat]) return;
     const l = this._lire("routeur_appris", []).filter((x) => x[0] !== t); l.push([t, cat]); this._ecrire("routeur_appris", l.slice(-500));
-    this.banque = null; this.prepa = null;
   }
   /** -> { cat, f, niveau, web, action, source, ms, confiance } ou null */
   async decider(texte, { precedent = "" } = {}) {
@@ -104,7 +85,7 @@ export class RouteurSens {
     if (this.memo.has(cle)) { const d = this.memo.get(cle); this._noter(q, d.cat); return { ...d, source: "memo", ms: 0 }; }
     // 3.7.2 : « Donne-le-moi en PDF », « mets-le en Word » : un fichier à produire, jamais une image (journal : classé « image »)
     if (FICHIER_RE.test(normaliser(q)) && !VISUEL_RE.test(normaliser(q))) { this._noter(q, "redaction"); return decision("redaction", { source: "regle", confiance: 1, ms: 0 }); }
-    // ONNAÏA_ROUTEUR (modèle maison local) : prioritaire dès qu'il est chargé ; sinon on continue avec l'ancien routeur.
+    // ONNAÏA_ROUTEUR (modèle maison local) : seul routeur, dès qu'il est chargé.
     if (this._classeur && this._classeur.pret()) {
       try {
         const catAv = precedent && this._last && this._last.texte === String(precedent).trim() ? this._last.cat : "";
@@ -116,28 +97,7 @@ export class RouteurSens {
         }
       } catch {}
     }
-    let proposition = null, cats = Object.keys(CATEGORIES);
-    try {
-      const banque = await this.preparer();
-      if (banque && banque.length) {
-        const [v] = await this.embed([suite ? precedent.slice(0, 200) + " → " + q : q]);
-        const r = voisins(v, banque);
-        proposition = r; cats = r.cats.slice(0, 4).map((x) => x.c);
-        for (const c of ["conversation", "explication", "conseil", "redaction"]) if (cats.length < 4 && !cats.includes(c)) cats.push(c); // toujours un vrai choix
-        // Le sens suffit quand une catégorie domine nettement (seuil abaissé en 3.5.1 : l'arbitre consomme un quota à chaque appel) et que l'exemple le plus proche est très ressemblant
-        if (r.cats[0] && r.cats[0].part >= 0.8 && r.top >= 0.86) { this._noter(q, r.cats[0].c); return this._garder(cle, decision(r.cats[0].c, { source: "sens", confiance: r.cats[0].part, ms: Date.now() - t0 })); }
-      }
-    } catch { proposition = null; cats = Object.keys(CATEGORIES); }
-    if (this.arbitre) {
-      try {
-        const msgs = [{ role: "system", content: consigneArbitre(cats) }, { role: "user", content: (suite ? "Message précédent de l'utilisateur : « " + precedent.slice(0, 300) + " »\nNouveau message : " : "") + q.slice(0, 1500) }];
-        let c = lireCategorie(await this.arbitre(msgs), cats);
-        // 3.7.2 : l'arbitre dit « image » alors que rien ne parle d'un visuel (ni la phrase, ni la précédente) : on ne le suit pas
-        if (c === "image" && !VISUEL_RE.test(normaliser(q)) && !(suite && VISUEL_RE.test(normaliser(precedent)))) c = (proposition && proposition.cats.map((x) => x.c).find((x) => x !== "image")) || "conversation";
-        if (c) { this._noter(q, c); return this._garder(cle, decision(c, { source: proposition ? "sens+arbitre" : "arbitre", confiance: proposition ? (proposition.cats.find((x) => x.c === c)?.part || 0) : null, ms: Date.now() - t0 })); }
-      } catch {}
-    }
-    if (proposition && proposition.cats[0] && proposition.cats[0].part >= 0.5) { this._noter(q, proposition.cats[0].c); return decision(proposition.cats[0].c, { source: "sens-seul", confiance: proposition.cats[0].part, ms: Date.now() - t0 }); }
+    // Modèle pas encore chargé (court, une seule fois) ou hésitation : null -> l'appli garde son réglage par défaut.
     return null;
   }
   _garder(cle, d) { if (d) { this.memo.set(cle, d); if (this.memo.size > 500) this.memo.delete(this.memo.keys().next().value); } return d; }
