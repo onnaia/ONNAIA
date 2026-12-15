@@ -8,3 +8,5 @@ secrets*
 *keys*.json
 node_modules/
 .DS_Store
+# Sortie du brouillage (point 133) : générée à la publication, jamais versionnée ici
+dist/
