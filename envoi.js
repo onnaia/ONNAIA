@@ -1051,7 +1051,13 @@ export async function send(t0) {
         liens = [];
       }
       st.liens = liens && liens.length ? liens : null;
-      if (st.liens) JN.log("connecteurs", { ids: st.liens.map((x) => x.id) });
+      if (st.liens) {
+        JN.log("connecteurs", { ids: st.liens.map((x) => x.id) });
+        texte +=
+          "\n\n[ONNAÏA affiche sous ta réponse le lien officiel vérifié vers : " +
+          st.liens.map((x) => x.nom).join(", ") +
+          ". Si c'est utile tu peux y renvoyer en une courte phrase (« le lien officiel est juste en dessous »), sans jamais recopier ni inventer d'adresse Internet.]";
+      }
     }
     const t1 = Date.now();
     definirLASTVIA(null);

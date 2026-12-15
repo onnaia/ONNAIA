@@ -32,6 +32,16 @@ export const CONNECTEURS = [
     sujets: /\b(?:colis|suivi (?:de )?colis|lettre suivie|la poste|chronopost|numero de suivi)\b/ },
   { id: "annuaire", nom: "PagesJaunes", ic: "loupe", url: "https://www.pagesjaunes.fr/",
     sujets: /\b(?:pages jaunes|coordonnees d un|numero d un (?:plombier|artisan|commerce|restaurant)|trouver un (?:plombier|artisan|garagiste|restaurant|commerce) pres)\b/ },
+  { id: "ameli", nom: "Ameli (Assurance Maladie)", ic: "mallette", url: "https://www.ameli.fr/",
+    sujets: /\b(?:ameli|assurance maladie|carte vitale|remboursement de sante|feuille de soins|medecin traitant|arret de travail|cpam)\b/, direct: true },
+  { id: "caf", nom: "CAF", ic: "mallette", url: "https://www.caf.fr/",
+    sujets: /\b(?:caf|allocations? familiales?|apl|aide au logement|rsa|prime d activite|allocataire)\b/, direct: true },
+  { id: "cpf", nom: "Mon Compte Formation", ic: "diplome", url: "https://www.moncompteformation.gouv.fr/",
+    sujets: /\b(?:cpf|compte (?:de )?formation|financer (?:une|ma) formation|droits a la formation)\b/, direct: true },
+  { id: "legifrance", nom: "Légifrance", ic: "balance", url: "https://www.legifrance.gouv.fr/",
+    sujets: /\b(?:legifrance|texte de loi|article de loi|code du travail|code civil|decret|texte officiel|journal officiel)\b/ },
+  { id: "occasion", nom: "leboncoin", ic: "loupe", url: "https://www.leboncoin.fr/",
+    sujets: /\b(?:leboncoin|le bon coin|acheter d occasion|vendre d occasion|annonce d occasion|petites annonces)\b/ },
 ];
 
 export const connecteurParId = (id) => CONNECTEURS.find((c) => c.id === id) || null;
