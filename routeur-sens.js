@@ -61,9 +61,13 @@ export class RouteurSens {
    * embed(textes) -> Promise<number[][]> | null ; arbitre(messages) -> Promise<string> | null
    * stock : { lire(cle), ecrire(cle, valeur) } (localStorage par défaut) ; exemplesAppris : [[phrase, catégorie]…]
    */
-  constructor({ embed = null, arbitre = null, stock = null, modele = "defaut", exemples = EXEMPLES } = {}) {
+  constructor({ embed = null, arbitre = null, stock = null, modele = "defaut", exemples = EXEMPLES, modeleLocal = false, modeleOpt = null } = {}) {
     this.exemples = exemples; this.embed = embed; this.arbitre = arbitre; this.modele = modele; this.stock = stock; this.memo = new Map(); this.banque = null; this.prepa = null;
+    this.modeleLocal = modeleLocal; this.modeleOpt = modeleOpt; this._classeur = null; this._last = null;
+    // ONNAÏA_ROUTEUR local : chargé paresseusement, en tâche de fond. Un échec laisse l'ancien routeur en place.
+    if (modeleLocal) { try { import("./routeur-modele.js").then((m) => { this._classeur = m.creerClasseurLocal(modeleOpt || {}); this._classeur.amorcer(); }).catch(() => {}); } catch {} }
   }
+  _noter(q, cat) { if (q && cat) this._last = { texte: q, cat }; }
   _lire(k, d) { try { const v = this.stock && this.stock.lire(k); return v == null ? d : v; } catch { return d; } }
   _ecrire(k, v) { try { this.stock && this.stock.ecrire(k, v); } catch {} }
   /** Banque de vecteurs (calculée une fois par modèle d'embeddings, puis gardée). */
@@ -97,9 +101,21 @@ export class RouteurSens {
     const t0 = Date.now(), q = String(texte || "").trim(); if (!q) return null;
     const suite = !!precedent && estSuite(q);
     const cle = normaliser(q) + (suite ? " | " + normaliser(precedent).slice(0, 80) : "");
-    if (this.memo.has(cle)) return { ...this.memo.get(cle), source: "memo", ms: 0 };
+    if (this.memo.has(cle)) { const d = this.memo.get(cle); this._noter(q, d.cat); return { ...d, source: "memo", ms: 0 }; }
     // 3.7.2 : « Donne-le-moi en PDF », « mets-le en Word » : un fichier à produire, jamais une image (journal : classé « image »)
-    if (FICHIER_RE.test(normaliser(q)) && !VISUEL_RE.test(normaliser(q))) return decision("redaction", { source: "regle", confiance: 1, ms: 0 });
+    if (FICHIER_RE.test(normaliser(q)) && !VISUEL_RE.test(normaliser(q))) { this._noter(q, "redaction"); return decision("redaction", { source: "regle", confiance: 1, ms: 0 }); }
+    // ONNAÏA_ROUTEUR (modèle maison local) : prioritaire dès qu'il est chargé ; sinon on continue avec l'ancien routeur.
+    if (this._classeur && this._classeur.pret()) {
+      try {
+        const catAv = precedent && this._last && this._last.texte === String(precedent).trim() ? this._last.cat : "";
+        const m = await this._classeur.classer(q, { precedent: precedent || "", catAvant: catAv });
+        if (m && m.conf >= 0.6) {
+          let c = m.cat;
+          if (c === "image" && !VISUEL_RE.test(normaliser(q)) && !VISUEL_RE.test(normaliser(precedent || ""))) c = null; // « image » seulement si un visuel est évoqué
+          if (c) { this._noter(q, c); return this._garder(cle, decision(c, { source: "modele", confiance: m.conf, ms: Date.now() - t0 })); }
+        }
+      } catch {}
+    }
     let proposition = null, cats = Object.keys(CATEGORIES);
     try {
       const banque = await this.preparer();
@@ -109,7 +125,7 @@ export class RouteurSens {
         proposition = r; cats = r.cats.slice(0, 4).map((x) => x.c);
         for (const c of ["conversation", "explication", "conseil", "redaction"]) if (cats.length < 4 && !cats.includes(c)) cats.push(c); // toujours un vrai choix
         // Le sens suffit quand une catégorie domine nettement (seuil abaissé en 3.5.1 : l'arbitre consomme un quota à chaque appel) et que l'exemple le plus proche est très ressemblant
-        if (r.cats[0] && r.cats[0].part >= 0.8 && r.top >= 0.86) return this._garder(cle, decision(r.cats[0].c, { source: "sens", confiance: r.cats[0].part, ms: Date.now() - t0 }));
+        if (r.cats[0] && r.cats[0].part >= 0.8 && r.top >= 0.86) { this._noter(q, r.cats[0].c); return this._garder(cle, decision(r.cats[0].c, { source: "sens", confiance: r.cats[0].part, ms: Date.now() - t0 })); }
       }
     } catch { proposition = null; cats = Object.keys(CATEGORIES); }
     if (this.arbitre) {
@@ -118,10 +134,10 @@ export class RouteurSens {
         let c = lireCategorie(await this.arbitre(msgs), cats);
         // 3.7.2 : l'arbitre dit « image » alors que rien ne parle d'un visuel (ni la phrase, ni la précédente) : on ne le suit pas
         if (c === "image" && !VISUEL_RE.test(normaliser(q)) && !(suite && VISUEL_RE.test(normaliser(precedent)))) c = (proposition && proposition.cats.map((x) => x.c).find((x) => x !== "image")) || "conversation";
-        if (c) return this._garder(cle, decision(c, { source: proposition ? "sens+arbitre" : "arbitre", confiance: proposition ? (proposition.cats.find((x) => x.c === c)?.part || 0) : null, ms: Date.now() - t0 }));
+        if (c) { this._noter(q, c); return this._garder(cle, decision(c, { source: proposition ? "sens+arbitre" : "arbitre", confiance: proposition ? (proposition.cats.find((x) => x.c === c)?.part || 0) : null, ms: Date.now() - t0 })); }
       } catch {}
     }
-    if (proposition && proposition.cats[0] && proposition.cats[0].part >= 0.5) return decision(proposition.cats[0].c, { source: "sens-seul", confiance: proposition.cats[0].part, ms: Date.now() - t0 });
+    if (proposition && proposition.cats[0] && proposition.cats[0].part >= 0.5) { this._noter(q, proposition.cats[0].c); return decision(proposition.cats[0].c, { source: "sens-seul", confiance: proposition.cats[0].part, ms: Date.now() - t0 }); }
     return null;
   }
   _garder(cle, d) { if (d) { this.memo.set(cle, d); if (this.memo.size > 500) this.memo.delete(this.memo.keys().next().value); } return d; }

@@ -181,6 +181,7 @@ export class OnnaiaCorpsV12 extends OnnaiaCorpsV11 {
       arbitre: (messages) => this.arbitrer(messages),
       stock,
       modele: embedRelais ? "bge-m3" : "aucun",
+      modeleLocal: true, // ONNAÏA_ROUTEUR : modèle maison dans le navigateur (prioritaire, sans relais)
     });
     if (ancien && ancien.memo) this.routeurSens.memo = ancien.memo;
     // Fournisseurs perso qui bloquent le navigateur (CORS) : retenus d'une session à l'autre, pour aller droit au relais.

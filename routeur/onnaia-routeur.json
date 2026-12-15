@@ -1,0 +1,29 @@
+{
+ "nom": "ONNAÏA_ROUTEUR",
+ "version": "0.8",
+ "categories": [
+  "actualite",
+  "agenda",
+  "appli",
+  "code",
+  "conseil",
+  "conversation",
+  "creatif",
+  "explication",
+  "image",
+  "message",
+  "minuteur",
+  "musique",
+  "raisonnement",
+  "redaction",
+  "resume",
+  "traduction",
+  "video"
+ ],
+ "longueur_max": 64,
+ "entrees": [
+  "ids",
+  "masque"
+ ],
+ "sortie": "probas"
+}

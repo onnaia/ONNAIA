@@ -1,0 +1,26 @@
+ONNAÏA_ROUTEUR — routeur de catégories embarqué (tourne dans le navigateur)
+===========================================================================
+
+Rôle : à partir d'un message (et du message précédent), choisir la catégorie
+de routage d'ONNAÏA parmi 17 (conversation, explication, redaction, creatif,
+code, raisonnement, traduction, resume, actualite, conseil, minuteur, message,
+agenda, appli, image, video, musique). Aucun appel réseau : tout se passe sur
+l'appareil.
+
+Composants et licences
+----------------------
+- onnaia-routeur.onnx / onnaia-routeur.json / decoupeur/ : modèle ONNAÏA_ROUTEUR.
+  Entraîné par l'éditeur à partir de « paraphrase-multilingual-MiniLM-L12-v2 »
+  (sentence-transformers), réduit à 6 couches, vocabulaire français, quantifié int8.
+  Modèle de base : Apache-2.0.
+- transformers.min.js : Transformers.js (@huggingface/transformers). Licence Apache-2.0.
+  Utilisé ici uniquement pour le découpeur (tokenizer) ; aucun modèle distant n'est chargé.
+- ort.wasm.min.mjs + ort-wasm-simd-threaded.* : ONNX Runtime Web (Microsoft). Licence MIT.
+  Exécuté en mono-thread (GitHub Pages ne fournit pas les en-têtes COOP/COEP).
+
+Chargement
+----------
+Le modèle se charge en tâche de fond, au premier besoin, et n'est jamais bloquant.
+Tant qu'il n'est pas prêt — ou s'il échoue (vieil appareil, hors ligne, fichier
+manquant) — ONNAÏA garde son routeur habituel (embeddings + arbitre). Pour le
+désactiver manuellement : localStorage.onnaia_routeur_local = "0".

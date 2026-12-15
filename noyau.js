@@ -307,7 +307,7 @@ export class Noyau {
     this.registre.sauver();
     const embed = this.relais && this.caps.embed ? async (textes) => { const r = await this.ff(this.relais, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "embed", textes }) }); if (!r.ok) throw await erreurHttp(r, "relais"); return (await r.json()).vecteurs; } : null;
     const memo = this.routeur && this.routeur.memo;
-    this.routeur = new RouteurSens({ embed, arbitre: (messages) => this.arbitrer(messages), stock: this.stock, modele: embed ? "bge-m3" : "aucun" });
+    this.routeur = new RouteurSens({ embed, arbitre: (messages) => this.arbitrer(messages), stock: this.stock, modele: embed ? "bge-m3" : "aucun", modeleLocal: true });
     if (memo) this.routeur.memo = memo;
   }
   /** Fournisseur personnel : lit sa liste de modèles (directement, sinon via le relais) et les range tous dans le registre. */
