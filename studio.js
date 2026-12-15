@@ -155,9 +155,10 @@ async function rendreScene(el) {
     info.textContent = h.err ? h.prompt : quoi + (h.via ? " avec " + viaCourt(h.via) : "") + (h.ms ? " · " + Math.max(1, Math.round(h.ms / 1000)) + " s" : "");
     const nomF = "onnaia-" + h.type + (h.type === "video" ? ".mp4" : h.type === "musique" ? ".mp3" : ".png");
     act.innerHTML = (src && !h.err ? '<a download="' + nomF + '" href="' + esc(src) + '">' + ic("telecharger", 15) + "Télécharger</a>" : "")
-      + '<button type="button" data-st="refaire">' + ic("regenerer", 15) + "Refaire</button>"
+      + (!h.importe ? '<button type="button" data-st="refaire">' + ic("regenerer", 15) + "Refaire</button>" : "")
       + (src && !h.err ? '<button type="button" data-st="envoyer">' + ic("partager", 15) + "Envoyer dans le chat</button>" : "")
       + (src && !h.err && h.type === "image" ? '<button type="button" data-st="animer">' + ic("video", 15) + "Animer</button><button type=\"button\" data-st=\"retoucher\">" + ic("crayon", 15) + "Retoucher</button>" : "")
+      + (src && !h.err && h.type === "video" ? '<button type="button" data-st="continuer">' + ic("video", 15) + "Continuer cette vidéo</button>" : "")
       + (src && !h.err ? '<button type="button" data-st="avis-bon" aria-label="Bonne création" aria-pressed="' + (h.avis === 1) + '" title="Bonne création">' + ic("jaime", 15) + '</button><button type="button" data-st="avis-mauvais" aria-label="Création ratée" aria-pressed="' + (h.avis === -1) + '" title="Création ratée">' + ic("jaimepas", 15) + "</button>" : "")
       + '<button type="button" data-st="details" aria-expanded="' + !!etat.details + '" title="Détails de la création">' + ic("liste", 15) + "Détails</button>"
       + '<button type="button" data-st="suppr" aria-label="Supprimer cette création">' + ic("corbeille", 15) + "</button>";
@@ -168,7 +169,7 @@ async function rendreScene(el) {
   // page vierge : image / vidéo de départ, ou invitation dans le format choisi
   if (etat.refUrl) { sc.innerHTML = '<div class="st-cadre">' + mediaHtml(etat.refUrl, etat.refMime) + "</div>"; info.textContent = etat.type === "video" ? "Image de départ : elle sera animée." : "Image de départ : décris la retouche voulue."; return; }
   const r = etat.type !== "musique" && ratio(fmt);
-  sc.innerHTML = '<div class="st-cadre vide"' + (r ? ' style="aspect-ratio:' + r + ';max-width:min(100%,' + (fmt === "9:16" || fmt === "3:4" ? "360px" : "640px") + ')"' : ' style="max-width:420px;min-height:220px"') + '><div class="st-invite"><span class="mi" aria-hidden="true">' + ic(ICONE[etat.type], 26) + "</span><span>" + (etat.type === "image" ? "Décris l'image à créer, ou joins une photo à retoucher." : etat.type === "video" ? "Décris la vidéo à créer, ou joins une photo à animer." : "Décris la musique à créer : style, ambiance, instruments.") + "</span></div></div>";
+  sc.innerHTML = '<div class="st-cadre vide"' + (r ? ' style="aspect-ratio:' + r + ';max-width:min(100%,' + (fmt === "9:16" || fmt === "3:4" ? "360px" : "640px") + ')"' : ' style="max-width:420px;min-height:220px"') + '><div class="st-invite"><span class="mi" aria-hidden="true">' + ic(ICONE[etat.type], 26) + "</span><span>" + (etat.type === "image" ? "Décris l'image à créer, ou joins une photo à retoucher." : etat.type === "video" ? "Décris la vidéo à créer, joins une photo à animer, ou importe une vidéo à continuer." : "Décris la musique à créer : style, ambiance, instruments.") + "</span></div></div>";
 }
 async function rendreFilm(el) {
   const z = el.querySelector(".st-film"); if (!z) return;
@@ -241,6 +242,34 @@ async function creer(el) {
 }
 function poserRef(el, blob, mime) { etat.refDe = null; etat.ref = blob; etat.refMime = mime || blob.type || "image/png"; etat.refUrl = URL.createObjectURL(blob); etat.vue = null; rendreTout(el); }
 
+// 3.9.5 (#122) : faire entrer un média existant dans le studio (vidéo/musique créée dans le chat, ou fichier importé) — il
+// s'affiche comme une création, consultable, renvoyable dans le chat, et (pour une vidéo) prolongeable avec « Continuer ».
+async function registrerMedia(el, { blob = null, src = null, mime = "", mediaId = null, prompt = "" }) {
+  const type = /^audio/.test(mime) ? "musique" : /^video/.test(mime) ? "video" : "image";
+  let mid = mediaId;
+  if (!mid) { try { const b = blob || (src ? await (await fetch(src)).blob() : null); if (b) mid = await X.IMG.garder(b); } catch {} }
+  const id = "st" + Date.now().toString(36) + Math.floor(Math.random() * 1000);
+  const h = { id, type, prompt: prompt || (type === "video" ? "Vidéo importée" : type === "musique" ? "Musique importée" : "Image importée"), importe: true, mediaId: mid, mime: mime || "", t: Date.now() };
+  const u = src || (blob ? URL.createObjectURL(blob) : null); if (u) SRC.set(id, u);
+  garderHist([h, ...hist()]);
+  etat.type = type; etat.vue = id; etat.ref = null; etat.refUrl = null; etat.refMime = ""; etat.prompt = "";
+  rendreTout(el);
+  return h;
+}
+// 3.9.5 (#124) : dernière image d'une vidéo (lue sur l'appareil) -> PNG, pour « Continuer cette vidéo » (on anime cette image).
+function derniereImage(src) {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous"; v.src = src;
+    const dessiner = () => { try { const c = document.createElement("canvas"); c.width = v.videoWidth || 512; c.height = v.videoHeight || 512; c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); c.toBlob((b) => (b ? resolve(b) : reject(new Error("image vide"))), "image/png"); } catch (e) { reject(e); } };
+    v.addEventListener("error", () => reject(new Error("vidéo illisible")), { once: true });
+    v.addEventListener("loadeddata", () => {
+      const t = Math.max(0, (v.duration && isFinite(v.duration) ? v.duration : 0) - 0.1);
+      v.addEventListener("seeked", dessiner, { once: true });
+      try { v.currentTime = t; } catch { dessiner(); }
+    }, { once: true });
+  });
+}
+
 /** Ouvre le studio. o = { type, prompt, R, media:{src,mime}, galerie } */
 export function ouvrirStudio(ctx, o = {}) {
   X = ctx; css();
@@ -254,9 +283,9 @@ export function ouvrirStudio(ctx, o = {}) {
 <button type="button" class="st-ic st-bt-reg" data-st="reglages" aria-label="Réglages" aria-pressed="false" title="Réglages">${ic("reglages", 19)}</button></div>
 <div class="st-main"><div class="st-zone"><div class="st-scene" aria-live="polite"></div><div class="st-info"></div><div class="st-actions"></div><div class="st-details" hidden></div><div class="st-film" aria-label="Tes créations"></div></div>
 <aside class="st-panel" aria-label="Réglages de la création"></aside></div>
-<div class="st-cmd"><div class="st-ref" hidden></div><div class="st-row"><button type="button" class="st-ic petit st-joindre" data-st="joindre" aria-label="Joindre une image de départ" title="Image de départ">${ic("trombone", 19)}</button>
+<div class="st-cmd"><div class="st-ref" hidden></div><div class="st-row"><button type="button" class="st-ic petit st-joindre" data-st="joindre" aria-label="Joindre une image ou une vidéo" title="Joindre (image à animer/retoucher, ou vidéo à continuer)">${ic("trombone", 19)}</button>
 <textarea id="st-prompt" rows="1" maxlength="4000" aria-label="Description de la création"></textarea><button type="button" class="st-ic st-go" data-st="creer" aria-label="Créer" title="Créer">${SEND}</button></div><p class="st-note"></p></div>
-<input type="file" id="st-file" accept="image/*" hidden>`;
+<input type="file" id="st-file" accept="image/*,video/*" hidden>`;
   document.body.appendChild(el);
   el.addEventListener("click", async (e) => {
     // 3.9.4 : panneau Réglages ouvert + clic à l'extérieur (hors de son bouton) -> on le referme
@@ -281,11 +310,21 @@ export function ouvrirStudio(ctx, o = {}) {
     const src = await srcDe(h); if (!src) return;
     if (k === "envoyer") { X.envoyer({ ...h, src }); el.remove(); X.toast("Création envoyée dans la conversation"); return; }
     if (k === "animer" || k === "retoucher") { const bl = await (await fetch(src)).blob(); etat.type = k === "animer" ? "video" : "image"; etat.prompt = ""; poserRef(el, bl, h.mime || bl.type); etat.refDe = h.id; el.querySelector("#st-prompt").focus(); return; }
+    if (k === "continuer") { X.toast("Préparation de la suite…"); try { const frame = await derniereImage(src); etat.type = "video"; etat.prompt = ""; poserRef(el, frame, "image/png"); etat.refDe = h.id; el.querySelector("#st-prompt")?.focus(); X.toast("Décris la suite de la vidéo"); } catch { X.toast("Impossible de lire cette vidéo"); } return; }
   });
-  el.addEventListener("change", (e) => { if (e.target.id !== "st-file") return; const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; lirePanneau(el); poserRef(el, f, f.type); });
+  el.addEventListener("change", (e) => { if (e.target.id !== "st-file") return; const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; lirePanneau(el); if (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name)) registrerMedia(el, { blob: f, mime: f.type || "video/mp4", prompt: "Vidéo importée" }); else poserRef(el, f, f.type); });
   el.addEventListener("input", (e) => { if (e.target.id === "st-prompt") { ajuster(e.target); etat.prompt = e.target.value; } else if (/^st-(format)$/.test(e.target.id)) { lirePanneau(el); rendreScene(el); } });
   el.addEventListener("keydown", (e) => { if (e.key === "Escape") { lirePanneau(el); el.remove(); } else if (e.key === "Enter" && e.target.id === "st-prompt" && !e.shiftKey && innerWidth >= 900) { e.preventDefault(); el.querySelector("[data-st=creer]").click(); } });
-  if (o.media && o.media.src) { const l = hist(), dejaLa = l.find((x) => x.mediaId && x.mediaId === o.media.mediaId); if (dejaLa) etat.vue = dejaLa.id; else { fetch(o.media.src).then((r) => r.blob()).then((bl) => { if (etat.type === "image") poserRef(el, bl, o.media.mime || bl.type); }).catch(() => {}); } }
+  if (o.media && o.media.src) {
+    const l = hist(), dejaLa = l.find((x) => x.mediaId && o.media.mediaId && x.mediaId === o.media.mediaId);
+    if (dejaLa) { etat.vue = dejaLa.id; etat.type = dejaLa.type; } // 3.9.5 (#122) : déjà dans le studio -> on le réaffiche
+    else {
+      const mime = o.media.mime || "";
+      // Vidéo ou musique venue du chat : elle entre dans le studio comme une création ; une image reste « image de départ » (retouche).
+      if (/^(video|audio)/.test(mime)) registrerMedia(el, { src: o.media.src, mime, mediaId: o.media.mediaId, prompt: o.prompt || "" });
+      else fetch(o.media.src).then((r) => r.blob()).then((bl) => poserRef(el, bl, mime || bl.type)).catch(() => {});
+    }
+  }
   rendreTout(el);
   if (!o.galerie) setTimeout(() => el.querySelector("#st-prompt")?.focus(), 60);
 }
