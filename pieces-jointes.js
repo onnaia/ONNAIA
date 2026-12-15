@@ -240,6 +240,32 @@ export function chip() {
   } catch {}
 }
 
+// #146 : pièces jointes multiples. Plusieurs documents / textes se cumulent dans UNE
+// seule pièce « texte » (le moteur ne voit toujours qu'un fichier, donc rien ne change
+// en aval). Les médias (image, vidéo, audio) restent à une pièce à la fois : le nouveau
+// remplace l'ancien, comme avant. On ne fusionne jamais un média, pour ne rien casser.
+function poserFichier(np, prev) {
+  if (prev && prev.kind === "text" && np.kind === "text") {
+    const noms = prev.fichiers ? prev.fichiers.slice() : [prev.name];
+    noms.push(np.name);
+    const bloc = (nom, txt) => "===== Fichier : " + nom + " =====\n" + txt;
+    const texte = (prev.fichiers ? prev.text : bloc(prev.name, prev.text)) + "\n\n" + bloc(np.name, np.text);
+    definirPf({
+      name: noms.length + " fichiers",
+      fichiers: noms,
+      size: (prev.size || 0) + (np.size || 0),
+      kind: "text",
+      text: texte.slice(0, 150000),
+      trunc: !!prev.trunc || !!np.trunc || texte.length > 150000,
+      src: prev.src || np.src,
+      donnee: prev.donnee || null,
+    });
+    return true;
+  }
+  definirPf(np);
+  return false;
+}
+
 export function shrink(f, max = 1024) {
   return new Promise((ok, ko) => {
     const u = URL.createObjectURL(f),
@@ -322,6 +348,7 @@ export function brancherPiecesJointes() {
   $("#attfile").onchange = async (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
+    const prev = pf; // #146 : pièce déjà jointe (pour cumuler les documents)
     try {
       if (f.type.startsWith("image/") || IMGEXT.test(f.name)) {
         const d = await shrink(f);
@@ -331,14 +358,17 @@ export function brancherPiecesJointes() {
         const T = await needTools();
         const r = await T.readDoc(f, (p) => toast(p));
         if (!r.text || r.text.length < 3) throw new Error("aucun texte");
-        definirPf({
-          name: f.name,
-          size: f.size,
-          kind: "text",
-          text: r.text.slice(0, 150000),
-          trunc: !!r.trunc || r.text.length > 150000,
-          src: r.src,
-        });
+        poserFichier(
+          {
+            name: f.name,
+            size: f.size,
+            kind: "text",
+            text: r.text.slice(0, 150000),
+            trunc: !!r.trunc || r.text.length > 150000,
+            src: r.src,
+          },
+          prev,
+        );
       } else if (
         f.type.startsWith("text/") ||
         TXT.test(f.name) ||
@@ -346,13 +376,16 @@ export function brancherPiecesJointes() {
       ) {
         const raw = await f.slice(0, 200000).text();
         if (raw.includes("\u0000")) throw new Error("binaire");
-        definirPf({
-          name: f.name,
-          size: f.size,
-          kind: "text",
-          text: raw.slice(0, 150000),
-          trunc: f.size > 200000 || raw.length > 150000,
-        });
+        poserFichier(
+          {
+            name: f.name,
+            size: f.size,
+            kind: "text",
+            text: raw.slice(0, 150000),
+            trunc: f.size > 200000 || raw.length > 150000,
+          },
+          prev,
+        );
       } else if (f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|avi|3gp)$/i.test(f.name)) {
         toast("Préparation de la vidéo (sur ton appareil)…");
         let mo = null;
@@ -419,7 +452,13 @@ export function brancherPiecesJointes() {
       chip();
       render();
       $("#in").focus();
-      toast(pf.trunc ? "Fichier coupé" : "Fichier prêt");
+      toast(
+        pf.fichiers
+          ? pf.fichiers.length + " fichiers joints" + (pf.trunc ? " · coupé" : "")
+          : pf.trunc
+            ? "Fichier coupé"
+            : "Fichier prêt",
+      );
     } catch (x) {
       L("file_error", { name: f.name, msg: String((x && x.message) || x).slice(0, 120) });
       toast("Impossible de lire : " + String((x && x.message) || x).slice(0, 60));
