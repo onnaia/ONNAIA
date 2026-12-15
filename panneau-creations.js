@@ -827,9 +827,44 @@ function listerMontage(z) {
   const n = CRF.montage.length,
     mt = $("#cr-mt");
   if (mt) {
+    // 3.9.5 — vrai montage : « Ton film » montre les plans dans l'ordre, qu'on réordonne (↑/↓) ou retire (✕).
+    const reg = (() => { try { return CR.registre(); } catch { return []; } })();
+    const titre = (id) => { const x = reg.find((y) => y.id === id); return (x && x.titre) || "Vidéo"; };
+    const film = n
+      ? '<div class="cr-film" aria-label="Ton film, dans l\'ordre">' +
+        CRF.montage
+          .map(
+            (id, k) =>
+              '<div class="cr-film-i"><span class="cr-film-n">' +
+              (k + 1) +
+              '</span><b class="cr-film-t">' +
+              esc(titre(id)) +
+              '</b><span class="cr-film-b"><button type="button" class="cr-film-x" data-crmup="' +
+              esc(id) +
+              '" aria-label="Monter ce plan"' +
+              (k === 0 ? " disabled" : "") +
+              '><span style="display:inline-flex;transform:rotate(180deg)">' +
+              ic("bas", 15) +
+              '</span></button><button type="button" class="cr-film-x" data-crmdown="' +
+              esc(id) +
+              '" aria-label="Descendre ce plan"' +
+              (k === n - 1 ? " disabled" : "") +
+              ">" +
+              ic("bas", 15) +
+              '</button><button type="button" class="cr-film-x" data-crmdel="' +
+              esc(id) +
+              '" aria-label="Retirer ce plan">' +
+              ic("fermer", 15) +
+              "</button></span></div>",
+          )
+          .join("") +
+        "</div>"
+      : "";
     mt.hidden = false;
     mt.innerHTML =
-      '<p class="note">Touche les vidéos <b>dans l\'ordre du film</b>. Onnaïa les assemble avec un fondu entre chacune (5 min et 150 Mo au plus) ; tes vidéos d\'origine sont gardées.</p><div class="frrow cr-mt-a"><button type="button" class="b2 pri" data-a="crmonterok"' +
+      '<p class="note">Touche les vidéos ci-dessous <b>dans l\'ordre du film</b>, puis réordonne-les si besoin. Onnaïa les assemble avec un fondu entre chacune (5 min et 150 Mo au plus) ; tes vidéos d\'origine sont gardées. Tu pourras ajouter une musique au film terminé.</p>' +
+      film +
+      '<div class="frrow cr-mt-a"><button type="button" class="b2 pri" data-a="crmonterok"' +
       (n < 2 ? " disabled" : "") +
       ">" +
       ic("video", 16) +
@@ -898,6 +933,22 @@ async function lancerMontage() {
 // Branchements faits au démarrage (écouteurs, réglages initiaux), dans l'ordre d'origine.
 export function brancherPanneauCreations() {
   document.addEventListener("click", (e) => {
+    // 3.9.5 — réordonner (↑/↓) ou retirer (✕) un plan du film
+    const ro = e.target.closest("[data-crmup],[data-crmdown],[data-crmdel]");
+    if (ro && CRF.montage) {
+      const d = ro.dataset,
+        id = d.crmup || d.crmdown || d.crmdel,
+        k = CRF.montage.indexOf(id);
+      if (k >= 0) {
+        if (d.crmdel !== undefined) CRF.montage.splice(k, 1);
+        else {
+          const j = d.crmup !== undefined ? k - 1 : k + 1;
+          if (j >= 0 && j < CRF.montage.length) { CRF.montage[k] = CRF.montage[j]; CRF.montage[j] = id; }
+        }
+        listerCreations();
+      }
+      return;
+    }
     const m = e.target.closest("[data-crm]");
     if (m && CRF.montage) {
       const id = m.dataset.crm,
