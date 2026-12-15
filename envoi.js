@@ -76,6 +76,7 @@ import {
 import { meilleureVoix, nomVoix } from "./voix.js";
 import * as AGT from "./agents.js";
 import { travailEquipe } from "./agents-mission.js";
+import { choisirConnecteurs } from "./connecteurs.js";
 
 
 // Demandes de vidéo, de musique et d'animation d'une photo (3.9.1 : partagées par le chat sans fichier et le chat avec une photo jointe)
@@ -679,6 +680,22 @@ export async function send(t0) {
         await rechercheApprofondie(c, raw.replace(RQ, "").trim() || raw, tok, T0);
         return;
       }
+      // 3.9.5 : équipe d'agents déclenchée AUTOMATIQUEMENT d'après le message, pour une demande vraiment large et à
+      // plusieurs facettes. Après les missions et la recherche (prioritaires) ; jamais à l'oral, hors ligne, dans un
+      // mode dédié (Réflexion, Comparer…), ni si l'équipe est coupée en mode Expert (réglage « agents »).
+      if (
+        !st.horsLigne &&
+        !st.vocal &&
+        !st.recherche &&
+        !c.mode &&
+        navigator.onLine &&
+        S.g("equipe", {}).agents !== false &&
+        AGT.demandeEquipe(raw)
+      ) {
+        JN.log("agents_auto", {});
+        await travailEquipe(c, raw, tok, T0);
+        return;
+      }
       const qr = raw
         .trim()
         .match(
@@ -995,17 +1012,27 @@ export async function send(t0) {
           dF.fmt +
           ") à partir de ta réponse et le propose au téléchargement : écris directement le contenu complet du document (titres, listes, tableaux en Markdown), sans phrase d'introduction et sans dire que tu ne peux pas créer de fichier.]";
     }
-    /* 3.7 : MÉTIER + OUTIL choisis automatiquement (jamais pour une petite phrase, ni à l'oral) ; consignes envoyées seulement ici */
+    /* 3.7 : MÉTIER + OUTIL choisis automatiquement (jamais pour une petite phrase, ni à l'oral) ; consignes envoyées seulement ici.
+       3.9.5 : rejoués à CHAQUE message d'après ce message ; une relance (« en anglais », « plus court »…) prolonge l'équipe
+       du tour précédent au lieu de la perdre. Les connecteurs utiles (vrais liens, sur demande) sont choisis en même temps. */
     {
       let eq = null;
+      const regEq = S.g("equipe", {});
       try {
-        if (!st.vocal && !HL)
+        if (!st.vocal && !HL) {
+          const derAi = [...c.m].reverse().find((mm) => mm && mm.r === "ai");
+          const precedent =
+            derAi && derAi.equipe
+              ? { skillId: derAi.equipe.si, metierId: derAi.equipe.mi, parUtilisateur: !!derAi.equipe.u }
+              : null;
           eq = MET.choisirEquipe(raw, {
             assistant: st.asChoisi,
             assistants: [...ASSISTANTS, ...assistantsPerso()],
-            reglages: S.g("equipe", {}),
+            reglages: regEq,
             image: !!(att && att.kind === "image"),
+            precedent,
           });
+        }
       } catch {
         eq = null;
       }
@@ -1015,7 +1042,16 @@ export async function send(t0) {
         nx.assistant = eq.metier;
         nx.assistantAuto = true;
       }
-      if (eq) JN.log("equipe", { metier: eq.metier.id, skill: eq.skill.id, auto: !eq.parUtilisateur });
+      if (eq) JN.log("equipe", { metier: eq.metier.id, skill: eq.skill.id, auto: !eq.parUtilisateur, suite: !!eq.suite });
+      // Connecteurs : services externes (vrais liens) proposés uniquement quand la personne en a besoin.
+      let liens = [];
+      try {
+        if (!st.vocal) liens = choisirConnecteurs(raw, { reglages: regEq });
+      } catch {
+        liens = [];
+      }
+      st.liens = liens && liens.length ? liens : null;
+      if (st.liens) JN.log("connecteurs", { ids: st.liens.map((x) => x.id) });
     }
     const t1 = Date.now();
     definirLASTVIA(null);
@@ -1160,18 +1196,20 @@ export async function send(t0) {
         ? { reseau: 1 }
         : {}),
     });
-    if (!err && !loc && st.equipe) {
+    if (!err && !loc && (st.equipe || st.liens)) {
       const m2 = c.m[c.m.length - 1],
         q = st.equipe;
       if (m2 && m2.r === "ai" && !m2.err) {
-        m2.equipe = {
-          m: q.metier.nom,
-          mi: q.metier.id,
-          par: MET.parQui(q.metier),
-          s: q.skill.nom,
-          si: q.skill.id,
-          ...(q.parUtilisateur ? { u: 1 } : {}),
-        };
+        if (q)
+          m2.equipe = {
+            m: q.metier.nom,
+            mi: q.metier.id,
+            par: MET.parQui(q.metier),
+            s: q.skill.nom,
+            si: q.skill.id,
+            ...(q.parUtilisateur ? { u: 1 } : {}),
+          };
+        if (st.liens) m2.liens = st.liens; // connecteurs : vrais liens vérifiés (jamais inventés)
         save();
         render();
       }

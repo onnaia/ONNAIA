@@ -108,3 +108,29 @@ export function consigneSynthese(demande, resultats) {
 export const tropSimple = (t) =>
   String(t || "").trim().split(/\s+/).length < 4 ||
   /^(?:merci|ok|oui|non|d'accord|super|parfait|salut|bonjour|bonsoir|coucou)\b/i.test(String(t || "").trim());
+
+const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+/**
+ * 3.9.5 — Déclenchement AUTOMATIQUE de l'équipe, d'après le message seul (jamais à l'oral ni hors ligne : vérifié
+ * par l'appelant). Volontairement strict : une équipe ne se monte que pour une demande vraiment large et à
+ * plusieurs facettes (sinon une IA seule, un métier ou un outil suffit, et c'est plus rapide et moins coûteux).
+ * Le mode Expert peut la couper. Renvoie true si l'équipe est justifiée.
+ */
+export function demandeEquipe(texte) {
+  const t = String(texte || "").trim();
+  if (tropSimple(t) || t.length < 50) return false;
+  const n = norm(t);
+  // 1) Demande explicite d'un travail d'équipe ou d'un dossier complet.
+  if (/\b(a plusieurs|en equipe|plan complet|dossier complet|de a a z|prends? tout en charge|sous tous les angles|plusieurs angles|organise moi tout)\b/.test(n))
+    return true;
+  // 2) Demande à plusieurs facettes différentes reliées entre elles (budget ET planning ET comparaison…).
+  const facettes = [
+    /\b(budget|cout|couts|prix|combien ca (?:coute|couterait)|chiffrage|chiffre|financ)/,
+    /\b(planning|calendrier|etapes|organis|programme|deroulement|retroplanning|dates)/,
+    /\b(compar|avantages? et inconvenients|pour et contre|les? options|alternatives|quel\w* choisir)/,
+    /\b(recherch|renseign|informations? sur|etat des lieux|ce qui existe|sur le marche)/,
+    /\b(redige|ecris|redaction|lettre|message|presentation|argumentaire|pitch)/,
+  ].filter((re) => re.test(n)).length;
+  return facettes >= 2 && /\b(et|puis|ainsi que|avec (?:un|une|des|le|la)|aussi|en plus)\b/.test(n);
+}

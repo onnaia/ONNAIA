@@ -64,25 +64,48 @@ export const skillParId = (id) => SKILLS.find((s) => s.id === id) || null;
 export const metierActif = (id, r = {}) => !(r && r.metiers && r.metiers[id] === false);
 export const skillActif = (id, r = {}) => !(r && r.skills && r.skills[id] === false);
 
+// 3.9.5 — Relance qui prolonge le MÊME travail (« en anglais », « plus court », « refais », « adapte »…) :
+// l'outil et le métier déjà actifs sont gardés, même si le message est court. Jamais sur une simple politesse.
+const POLITESSE = /^(?:merci|ok|d accord|super|parfait|genial|nickel|top|cool|tres bien|c est (?:bon|parfait|super|clair)|ca marche|oui|non|au revoir|bonne (?:journee|soiree)|a plus|bonjour|bonsoir|salut|coucou)\b/;
+const SUITE =
+  /^(?:(?:et |alors )?en (?:anglais|espagnol|allemand|italien|portugais|francais|version \w+)\b|(?:et |un peu )?(?:plus|moins) (?:court|long|detaille|simple|clair|formel|precis|concis|serieux|poli)\b|refais|refaire|recommence|(?:une )?autre version|adapte|reformule|reecris|autrement|differemment|change (?:le|la|ca|moi|juste|plutot)|modifie|ajoute(?:s|r|z)? (?:y |lui |aussi |encore )|rallonge|raccourci|resume (?:le|ca)|continue)\b/;
+const estSuite = (n) => n.split(" ").length <= 14 && SUITE.test(n);
+
 /**
  * Choix automatique de l'équipe pour une demande.
- * o = { assistant (assistant choisi par l'utilisateur, ou null), assistants (liste de tous les assistants), reglages, image (photo jointe) }
- * -> null (rien de spécial : Onnaïa répond comme d'habitude) ou { skill, metier, parUtilisateur }
+ * o = { assistant (assistant choisi par l'utilisateur, ou null), assistants (liste de tous les assistants), reglages,
+ *       image (photo jointe), precedent ({ skillId, metierId, parUtilisateur }) = équipe du tour précédent }
+ * -> null (rien de spécial : Onnaïa répond comme d'habitude) ou { skill, metier, parUtilisateur, suite? }
  */
 export function choisirEquipe(texte, o = {}) {
   const t = String(texte || "").trim();
-  if (!t || t.length > 4000 || estPetitePhrase(t)) return null;           // jamais pour une petite phrase
+  if (!t || t.length > 4000) return null;
+  const petite = estPetitePhrase(t);
   const n = normTxt(t).replace(/[^a-z0-9+ ]+/g, " ").replace(/\s+/g, " ").trim();
   const r = o.reglages || {}, tous = o.assistants || [];
-  o = { ...o, question: /\?\s*$/.test(t) };
-  for (const s of SKILLS) {
-    if (!skillActif(s.id, r)) continue;                                    // outil désactivé : jamais choisi
-    let ok = false; try { ok = !!s.test(n, o); } catch { ok = false; }
-    if (!ok) continue;
-    if (o.assistant && o.assistant.id && o.assistant.id !== "general") return { skill: s, metier: o.assistant, parUtilisateur: true }; // l'assistant choisi reste prioritaire
-    const mid = s.metiers.find((id) => metierActif(id, r)); if (!mid) continue; // aucun métier actif ne sait s'en servir
-    const metier = tous.find((a) => a.id === mid) || null; if (!metier) continue;
-    return { skill: s, metier, parUtilisateur: false };
+  const q = { ...o, question: /\?\s*$/.test(t) };
+  const asChoisi = o.assistant && o.assistant.id && o.assistant.id !== "general" ? o.assistant : null;
+  // 1) La demande elle-même désigne un outil (jamais pour une petite phrase).
+  if (!petite)
+    for (const s of SKILLS) {
+      if (!skillActif(s.id, r)) continue;                                  // outil désactivé : jamais choisi
+      let ok = false; try { ok = !!s.test(n, q); } catch { ok = false; }
+      if (!ok) continue;
+      if (asChoisi) return { skill: s, metier: asChoisi, parUtilisateur: true }; // l'assistant choisi reste prioritaire
+      const mid = s.metiers.find((id) => metierActif(id, r)); if (!mid) continue; // aucun métier actif ne sait s'en servir
+      const metier = tous.find((a) => a.id === mid) || null; if (!metier) continue;
+      return { skill: s, metier, parUtilisateur: false };
+    }
+  // 2) Suite de conversation : prolonger l'outil et le métier déjà actifs (relance « en anglais », « plus court »…).
+  const p = o.precedent;
+  if (p && p.skillId && !POLITESSE.test(n) && estSuite(n)) {
+    const skill = skillParId(p.skillId);
+    if (skill && skillActif(skill.id, r)) {
+      let metier = asChoisi || tous.find((a) => a.id === p.metierId) || null;
+      if (!metier) { const mid = skill.metiers.find((id) => metierActif(id, r)); metier = mid ? tous.find((a) => a.id === mid) || null : null; }
+      if (metier && (asChoisi || p.parUtilisateur || metierActif(metier.id, r)))
+        return { skill, metier, parUtilisateur: !!asChoisi || !!p.parUtilisateur, suite: true };
+    }
   }
   return null;
 }
