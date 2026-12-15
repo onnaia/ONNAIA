@@ -11,6 +11,7 @@ import { S, esc, st, toast } from "./etat.js";
 import { cfCaps, cfV, puterOK } from "./moteur-ia.js";
 import { finLocalQuota } from "./barre-ecriture.js";
 import { puterConnexion } from "./puter.js";
+import { qrCode } from "./qr.js";
 
 const CLE = "compte"; // { email, jeton, admin, etat }
 const ETAT_JOUR = "compte_verif"; // dernier contrôle du compte auprès du relais (une fois par jour au plus)
@@ -18,6 +19,9 @@ let dernierQuota = null; // { t, d } : dernier refus « quota_onnaia » du relai
 
 /** Les comptes existent seulement si le relais est en v19+ et que l'éditeur a branché l'envoi des mails. */
 export const comptesOuverts = () => cfV >= 19 && !!(cfCaps && cfCaps.comptes);
+
+/** La double authentification (2FA) demande un relais v25+. */
+export const deuxFacteursDispo = () => comptesOuverts() && cfV >= 25;
 
 /** Compte ouvert sur cet appareil, ou null (invité). */
 export function compte() {
@@ -150,6 +154,18 @@ function etape(nom, err = "") {
         '<button type="button" class="b2" data-cpt="renvoyer">Renvoyer le code</button></div></form>' +
         '<p class="note"><button type="button" class="lien" data-cpt="mail">Changer d\'adresse</button></p>',
     );
+  if (nom === "fa")
+    return montrer(
+      "<h2>Vérification en deux étapes</h2>" +
+        "<p>Ton compte est protégé par une application d'authentification. Ouvre-la et entre le code à 6 chiffres affiché pour <b>" +
+        esc(saisie.email) +
+        "</b>.</p>" +
+        '<form data-cpt-form="fa-login"><input id="cpt-fa" class="cpt-champ cpt-code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-label="Code de l\'application">' +
+        err +
+        '<div class="frrow"><button type="submit" class="b2 pri">Valider</button>' +
+        '<button type="button" class="b2" data-cpt="fermer">Annuler</button></div></form>' +
+        '<p class="note">Le code change toutes les 30 secondes. Si ça ne passe pas, vérifie que l\'heure de ton téléphone est automatique.</p>',
+    );
   if (nom === "puter")
     return montrer(
       "<h2>Compte ouvert, bienvenue !</h2>" +
@@ -202,7 +218,32 @@ async function verifierCode(btn) {
   const d = await appel({ action: "compte_verifier", email: saisie.email, code });
   if (btn) btn.disabled = false;
   if (d.complet) return etape("complet");
+  // v25 : compte protégé par une application d'authentification → 2e facteur avant le jeton.
+  if (d.ok && d.fa === "app" && d.defi) {
+    saisie.defi = d.defi;
+    saisie.email = d.email || saisie.email;
+    return etape("fa");
+  }
   if (!d.ok || !d.jeton) return etape("code", erreur(d.error || "Le code n'a pas pu être vérifié."));
+  connexionReussie(d);
+}
+
+/** v25 : 2e facteur (application) à la connexion : on échange le défi + le code de l'appli contre le jeton. */
+async function verifierFacteurApp(btn) {
+  const champ = document.getElementById("cpt-fa");
+  const code = String((champ && champ.value) || "").replace(/\D/g, "");
+  if (code.length !== 6) return etape("fa", erreur("Entre le code à 6 chiffres de ton application."));
+  if (!saisie.defi) return etape("code", erreur("La connexion a expiré. Recommence."));
+  if (btn) btn.disabled = true;
+  const d = await appel({ action: "compte_2fa_connexion", defi: saisie.defi, code });
+  if (btn) btn.disabled = false;
+  if (!d.ok || !d.jeton) return etape("fa", erreur(d.error || "Le code de l'application n'a pas pu être vérifié."));
+  saisie.defi = null;
+  connexionReussie(d);
+}
+
+/** Jeton reçu (connexion directe ou après 2e facteur) : on garde le compte et on enchaîne. */
+function connexionReussie(d) {
   S.s(CLE, { email: d.email, jeton: d.jeton, admin: !!d.admin, etat: "membre" });
   S.s("compte_propose", 1);
   S.s(ETAT_JOUR, new Date().toISOString().slice(0, 10));
@@ -240,6 +281,193 @@ export async function supprimerCompte() {
   rafraichirReglages();
 }
 
+// ---------- v25 : double authentification (réglages du compte connecté) ----------
+let fa2 = { methode: null, secret: "", uri: "" };
+const faAppel = (op, extra = {}) => appel({ action: "compte_2fa", op, jeton: (compte() || {}).jeton, ...extra });
+const groupes = (s) => esc(String(s || "").replace(/(.{4})/g, "$1 ").trim()); // clé affichée par groupes de 4
+
+/** Mémorise la méthode active sur l'appareil (pour l'afficher dans les Réglages sans rappeler le relais). */
+function majMethode(m) {
+  const c = compte();
+  if (c && (c.fa || null) !== (m || null)) S.s(CLE, { ...c, fa: m || null });
+  fa2.methode = m || null;
+  rafraichirReglages();
+}
+
+/** Écran d'aperçu : état de la double authentification + choix de la méthode. */
+function ecranSecurite(methode, err = "") {
+  const actif = methode === "app" || methode === "email";
+  return montrer(
+    "<h2>Double authentification</h2>" +
+      (actif
+        ? "<p>Elle est <b>activée</b> : " +
+          (methode === "app"
+            ? "à chaque connexion, Onnaïa demande en plus le code de ton application."
+            : "la connexion se fait avec le code reçu par mail (comme aujourd'hui).") +
+          "</p>" +
+          err +
+          '<div class="frrow"><button type="button" class="b2 r" data-cpt="fa-off">Désactiver</button>' +
+          '<button type="button" class="b2" data-cpt="fermer">Fermer</button></div>'
+        : "<p>Ajoute une 2e preuve à ta connexion, en plus du code reçu par mail. À toi de choisir.</p>" +
+          err +
+          '<div class="frrow"><button type="button" class="b2 pri" data-cpt="fa-app">Application d\'authentification</button></div>' +
+          '<div class="frrow"><button type="button" class="b2" data-cpt="fa-email">Code par mail (comme aujourd\'hui)</button></div>' +
+          '<div class="frrow"><button type="button" class="b2" data-cpt="fermer">Plus tard</button></div>' +
+          '<p class="note">L\'application (Google Authenticator, Microsoft Authenticator, etc.) est la plus sûre : elle marche même sans réseau.</p>'),
+  );
+}
+
+/** Ouvre l'écran de sécurité en lisant l'état réel sur le relais. */
+async function ouvrirSecurite() {
+  if (!deuxFacteursDispo()) return toast("La double authentification n'est pas disponible pour le moment.");
+  if (!compte()) return;
+  montrer("<h2>Double authentification</h2><p class=\"note\">Chargement…</p>");
+  const d = await faAppel("etat");
+  const m = d && d.ok ? d.methode || null : (compte() || {}).fa || null;
+  majMethode(m);
+  ecranSecurite(m, d && d.error ? erreur(d.error) : "");
+}
+
+/** Écran « application » : QR code + clé à recopier + code de confirmation. */
+function ecranFaApp(err = "") {
+  montrer(
+    "<h2>Application d'authentification</h2>" +
+      "<p><b>1.</b> Ouvre ton application (Google Authenticator, Microsoft Authenticator…).</p>" +
+      "<p><b>2.</b> Scanne ce QR code, ou entre la clé à la main :</p>" +
+      '<div class="cpt-qr"><img id="cpt-qr" alt="QR code à scanner" width="200" height="200"></div>' +
+      '<p class="cpt-cle" aria-label="Clé à recopier">' +
+      groupes(fa2.secret) +
+      "</p>" +
+      "<p><b>3.</b> Entre le code à 6 chiffres affiché par l'application :</p>" +
+      '<form data-cpt-form="fa-activer-app"><input id="cpt-faa" class="cpt-champ cpt-code" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-label="Code de l\'application">' +
+      err +
+      '<div class="frrow"><button type="submit" class="b2 pri">Activer</button>' +
+      '<button type="button" class="b2" data-cpt="securite">Annuler</button></div></form>',
+  );
+  qrCode(fa2.uri)
+    .then((url) => {
+      const img = document.getElementById("cpt-qr");
+      if (img) img.src = url;
+    })
+    .catch(() => {
+      const b = document.querySelector(".cpt-qr");
+      if (b) b.innerHTML = '<p class="note">QR code indisponible hors ligne : recopie la clé ci-dessous à la main.</p>';
+    });
+}
+
+async function demarrerFaApp(btn) {
+  if (btn) btn.disabled = true;
+  const d = await faAppel("preparer", { methode: "app" });
+  if (btn) btn.disabled = false;
+  if (!d.ok || !d.secret) return ecranSecurite(fa2.methode, erreur(d.error || "Préparation impossible pour le moment."));
+  fa2.secret = d.secret;
+  fa2.uri = d.uri || "";
+  ecranFaApp();
+}
+
+async function activerFaApp(btn) {
+  const champ = document.getElementById("cpt-faa");
+  const code = String((champ && champ.value) || "").replace(/\D/g, "");
+  if (code.length !== 6) return ecranFaApp(erreur("Entre le code à 6 chiffres de l'application."));
+  if (btn) btn.disabled = true;
+  const d = await faAppel("activer", { methode: "app", code });
+  if (btn) btn.disabled = false;
+  if (!d.ok) return ecranFaApp(erreur(d.error || "Code incorrect."));
+  majMethode("app");
+  JN.log("compte_2fa", { methode: "app", on: 1 });
+  toast("Double authentification activée.");
+  ecranSecurite("app");
+}
+
+/** Écran « code par mail » : saisie du code reçu (activation ou désactivation selon le mode). */
+function ecranFaCode(mode, err = "") {
+  const desactive = mode === "off";
+  montrer(
+    "<h2>" +
+      (desactive ? "Désactiver la double authentification" : "Code par mail") +
+      "</h2>" +
+      "<p>Un code à 6 chiffres vient d'être envoyé à <b>" +
+      esc((compte() || {}).email || saisie.email) +
+      "</b>. Entre-le pour confirmer.</p>" +
+      '<form data-cpt-form="' +
+      (desactive ? "fa-desactiver" : "fa-activer-email") +
+      '"><input id="cpt-fac" class="cpt-champ cpt-code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-label="Code reçu par mail">' +
+      err +
+      '<div class="frrow"><button type="submit" class="b2 pri">' +
+      (desactive ? "Désactiver" : "Activer") +
+      '</button><button type="button" class="b2" data-cpt="securite">Annuler</button></div></form>' +
+      '<p class="note">Pense à regarder dans les courriers indésirables.</p>',
+  );
+}
+
+async function demarrerFaEmail(btn) {
+  if (btn) btn.disabled = true;
+  const d = await faAppel("preparer", { methode: "email" });
+  if (btn) btn.disabled = false;
+  if (!d.ok) return ecranSecurite(fa2.methode, erreur(d.error || "Envoi du code impossible pour le moment."));
+  ecranFaCode("on");
+}
+
+async function activerFaEmail(btn) {
+  const champ = document.getElementById("cpt-fac");
+  const code = String((champ && champ.value) || "").replace(/\D/g, "");
+  if (code.length !== 6) return ecranFaCode("on", erreur("Entre le code à 6 chiffres reçu par mail."));
+  if (btn) btn.disabled = true;
+  const d = await faAppel("activer", { methode: "email", code });
+  if (btn) btn.disabled = false;
+  if (!d.ok) return ecranFaCode("on", erreur(d.error || "Code incorrect."));
+  majMethode("email");
+  JN.log("compte_2fa", { methode: "email", on: 1 });
+  toast("Double authentification activée.");
+  ecranSecurite("email");
+}
+
+/** Désactivation : on vérifie d'abord le facteur en cours (code de l'appli, ou code par mail). */
+async function demarrerFaOff(btn) {
+  const m = fa2.methode || (compte() || {}).fa || null;
+  if (m === "email") {
+    if (btn) btn.disabled = true;
+    const d = await faAppel("preparer", { methode: "email" });
+    if (btn) btn.disabled = false;
+    if (!d.ok) return ecranSecurite(m, erreur(d.error || "Envoi du code impossible pour le moment."));
+    return ecranFaCode("off");
+  }
+  // méthode « application » : on demande le code de l'appli.
+  montrer(
+    "<h2>Désactiver la double authentification</h2>" +
+      "<p>Entre le code à 6 chiffres de ton application pour confirmer.</p>" +
+      '<form data-cpt-form="fa-desactiver"><input id="cpt-fac" class="cpt-champ cpt-code" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-label="Code de l\'application">' +
+      '<div class="frrow"><button type="submit" class="b2 r">Désactiver</button>' +
+      '<button type="button" class="b2" data-cpt="securite">Annuler</button></div></form>',
+  );
+}
+
+async function desactiverFa(btn) {
+  const champ = document.getElementById("cpt-fac");
+  const code = String((champ && champ.value) || "").replace(/\D/g, "");
+  if (code.length !== 6) return ecranSecurite(fa2.methode, erreur("Entre le code à 6 chiffres pour confirmer."));
+  if (btn) btn.disabled = true;
+  const d = await faAppel("desactiver", { code });
+  if (btn) btn.disabled = false;
+  if (!d.ok) {
+    // on reste sur l'écran de saisie en cas de code faux
+    const sur = document.getElementById("cpt-fac");
+    if (sur) {
+      const p = document.createElement("p");
+      p.className = "cpt-err";
+      p.setAttribute("role", "alert");
+      p.textContent = d.error || "Code incorrect.";
+      sur.insertAdjacentElement("afterend", p);
+      return;
+    }
+    return ecranSecurite(fa2.methode, erreur(d.error || "Code incorrect."));
+  }
+  majMethode(null);
+  JN.log("compte_2fa", { on: 0 });
+  toast("Double authentification désactivée.");
+  ecranSecurite(null);
+}
+
 /** Section « Mon compte » des Réglages (vide si les comptes ne sont pas ouverts sur le relais). */
 export function blocCompte() {
   if (!comptesOuverts()) return "";
@@ -257,6 +485,11 @@ export function blocCompte() {
     ".</div>" +
     (c.etat === "invite"
       ? '<div class="set-note">Ta place dans la bêta a été libérée après une longue absence. Tu peux la redemander : si la bêta est complète, tu passes sur la liste d\'attente.</div><button type="button" class="b2 pri" data-cpt="ouvrir">Reprendre ma place</button>'
+      : "") +
+    (deuxFacteursDispo() && c.etat !== "invite"
+      ? '<div class="frrow"><button type="button" class="b2" data-cpt="securite">Double authentification' +
+        (c.fa === "app" ? " · activée (application)" : c.fa === "email" ? " · activée (mail)" : "") +
+        "</button></div>"
       : "") +
     '<div class="frrow"><button type="button" class="b2" data-cpt="deconnecter">Se déconnecter</button>' +
     '<button type="button" class="b2 r" data-cpt="supprimer">Supprimer mon compte</button></div>' +
@@ -289,7 +522,8 @@ async function controlerCompte() {
     JN.log("compte_perdu", { supprime: !!d.supprime });
     return;
   }
-  if (d.etat !== c.etat || !!d.admin !== !!c.admin) S.s(CLE, { ...c, etat: d.etat, admin: !!d.admin });
+  if (d.etat !== c.etat || !!d.admin !== !!c.admin || (d.fa || null) !== (c.fa || null))
+    S.s(CLE, { ...c, etat: d.etat, admin: !!d.admin, fa: d.fa || null });
 }
 
 /** Le relais est connu (version, capacités) : contrôle du compte et écran d'ouverture si besoin. */
@@ -317,6 +551,10 @@ export function brancherCompte() {
     }
     else if (k === "deconnecter") seDeconnecter();
     else if (k === "supprimer") supprimerCompte();
+    else if (k === "securite") ouvrirSecurite();
+    else if (k === "fa-app") demarrerFaApp(b);
+    else if (k === "fa-email") demarrerFaEmail(b);
+    else if (k === "fa-off") demarrerFaOff(b);
     else if (k === "invite" || k === "fermer") {
       S.s("compte_propose", 1);
       fermer();
@@ -327,7 +565,12 @@ export function brancherCompte() {
     if (!f) return;
     e.preventDefault();
     const btn = f.querySelector('[type="submit"]');
-    if (f.dataset.cptForm === "code") demanderCode(btn);
+    const quoi = f.dataset.cptForm;
+    if (quoi === "code") demanderCode(btn);
+    else if (quoi === "fa-login") verifierFacteurApp(btn);
+    else if (quoi === "fa-activer-app") activerFaApp(btn);
+    else if (quoi === "fa-activer-email") activerFaEmail(btn);
+    else if (quoi === "fa-desactiver") desactiverFa(btn);
     else verifierCode(btn);
   });
 }
