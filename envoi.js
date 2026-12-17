@@ -89,7 +89,13 @@ const VIDEO_RE =
   // « fais-moi un prompt / un scénario / des idées pour une vidéo », « comment créer une vidéo », « un tuto »… :
   // l'utilisateur veut un TEXTE au sujet du média, pas la création du média. On ne lance alors ni vidéo, ni musique, ni image.
   DEMANDE_TEXTE_MEDIA =
-    /(?<![\p{L}])prompts?(?![\p{L}])|(?<![\p{L}])(?:[ée]cri[st]?|[ée]crire|r[ée]dige[rz]?|donne[rz]?(?:[- ]moi)?|propose[rz]?|sugg[èe]re[rz]?|trouve[rz]?|liste[rz]?|cr[ée]e[rz]?|g[ée]n[èe]re[rz]?|fai[st]|faire)(?![\p{L}])[^.?!]{0,20}(?<![\p{L}])(?:sc[ée]narios?|scripts?|synopsis|storyboards?|id[ée]es?|exemples?|textes?)(?![\p{L}])|(?<![\p{L}])comment(?![\p{L}])[^.?!]{0,25}(?<![\p{L}])(?:cr[ée]er|faire|g[ée]n[ée]rer|r[ée]aliser|produire|animer|monter)(?![\p{L}])|(?<![\p{L}])(?:tutoriel|tuto)s?(?![\p{L}])/iu;
+    /(?<![\p{L}])prompts?(?![\p{L}])|(?<![\p{L}])(?:[ée]cri[st]?|[ée]crire|r[ée]dige[rz]?|donne[rz]?(?:[- ]moi)?|propose[rz]?|sugg[èe]re[rz]?|trouve[rz]?|liste[rz]?|cr[ée]e[rz]?|g[ée]n[èe]re[rz]?|fai[st]|faire)(?![\p{L}])[^.?!]{0,20}(?<![\p{L}])(?:sc[ée]narios?|scripts?|synopsis|storyboards?|id[ée]es?|exemples?|textes?)(?![\p{L}])|(?<![\p{L}])comment(?![\p{L}])[^.?!]{0,25}(?<![\p{L}])(?:cr[ée]er|faire|g[ée]n[ée]rer|r[ée]aliser|produire|animer|monter)(?![\p{L}])|(?<![\p{L}])(?:tutoriel|tuto)s?(?![\p{L}])/iu,
+  // 3.9.6 (journal du 17/12) : « Je ne peux pas voir la vidéo pourquoi ? » lançait une nouvelle vidéo sur la seule décision
+  // du routeur. Une question ou un souci au sujet d'une vidéo ou d'une musique n'est pas une demande de création
+  // (testé sur le texte normalisé par nm : minuscules, sans accents, apostrophes et tirets changés en espaces).
+  // Une demande explicite (« fais une vidéo… ») passe toujours.
+  SOUCI_MEDIA =
+    /^(?:et |mais )?(?:comment|pourquoi|est ce que|qu est ce)\b|\bpourquoi\b|\b(?:je|j|on) (?:ne |n )?(?:peux|peut|arrive|vois|sais|parviens)(?: pas| plus)\b|\b(?:marche|fonctionne|s affiche|se lit|se lance|se charge|se telecharge)(?:nt)? (?:pas|plus)\b|\billisibles?\b|\bbug(?:ue|uee)?\b|\bproblemes?\b/;
 
 // ---------- Outils demandés par l'IA (elle comprend, Onnaïa exécute) ----------
 async function executerOutils(c, r, raw, tok) {
@@ -569,14 +575,15 @@ export async function send(t0) {
           MUS = MUSIQUE_RE,
           ANIM = ANIM_RE;
         const imgJ = att && att.kind === "image",
+          souci = SOUCI_MEDIA.test(nm(raw)),
           typeM =
             att && att.kind === "video"
               ? null
               : // « écris les paroles », « les paroles de… » : du texte ; « crée une chanson avec des paroles » : une musique (3.9.1)
                 !/youtu|https?:\/\/|lyrics|texte d|(?<!\p{L})(?:[ée]cri[st]?|[ée]crire|r[ée]dige[rz]?|donne[rz]?|trouve[rz]?)(?!\p{L})[^.?!]{0,30}\bparoles\b|\bparoles (?:de|du|des)\b/iu.test(raw)
-                ? VID.test(raw) || AD === "video" || (imgJ && ANIM.test(raw))
+                ? VID.test(raw) || (AD === "video" && !souci) || (imgJ && ANIM.test(raw))
                   ? "video"
-                  : !att && (MUS.test(raw) || AD === "musique")
+                  : !att && (MUS.test(raw) || (AD === "musique" && !souci))
                     ? "musique"
                     : null
                 : null;

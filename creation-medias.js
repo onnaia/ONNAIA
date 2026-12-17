@@ -7,6 +7,7 @@ import {
   genererMusiquePerso,
 } from "./onnaia-corps.mjs";
 import * as IMG from "./stockage.js";
+import { reparerVideo } from "./video-niveau.js";
 import * as JN from "./journal.js";
 import { WORKER_URL } from "./config.js";
 import {
@@ -582,6 +583,9 @@ export async function creerMedia({
         reglages: texteReglages(R) || undefined,
       });
       if (type === "video") {
+        const rep = await reparerVideo(blob); // 3.9.6 : en-tête H.264 annonçant un niveau 6.x (refusé par l'iPhone) corrigé
+        if (rep !== blob) JN.log("video_reparee", { taille: blob.size });
+        blob = rep;
         /* 3.6.1 : vidéo que le téléphone ne sait pas lire (VP9 de Cosmos sur iPhone) : convertie sur l'appareil */ try {
           const CV = await import("./conversion.js"),
             t1 = Date.now(),
@@ -622,8 +626,10 @@ const echecTravail = (j) =>
 
 // Pose le fichier créé dans le message (chat), avec la phrase de fin et la notification.
 async function poserMedia(c, o, r, type, t0, prompt, R = {}) {
-  const blob = r.blob,
-    id = await IMG.garder(blob),
+  // 3.9.6 : aussi pour les vidéos reprises après un redémarrage, les ajouts de son et les montages
+  const blob = r.blob && /^video\//.test(r.blob.type || "") ? await reparerVideo(r.blob) : r.blob;
+  if (blob !== r.blob) JN.log("video_reparee", { taille: blob.size });
+  const id = await IMG.garder(blob),
     img = /^image\//.test(blob.type || "");
   if (img) {
     o.img = URL.createObjectURL(blob);

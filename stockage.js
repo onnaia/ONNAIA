@@ -1,6 +1,7 @@
 // Images, vidéos et musiques conservées sur l'appareil (IndexedDB) : les conversations ne gardent que l'identifiant,
 // le fichier revient à chaque ouverture. 3.9.0 : rien n'est jamais effacé tout seul ; au-delà des seuils, l'utilisateur est prévenu.
 import { signalerPlein } from "./espace.js";
+import { reparerVideo } from "./video-niveau.js";
 const DB = "onnaia-images", ST = "i", SEUIL_NOMBRE = 400, SEUIL_OCTETS = 400e6;
 let db = null, ready = null;
 const ouvrir = () => (ready ??= new Promise((res) => {
@@ -37,7 +38,9 @@ export async function lire(id) {
   try {
     const d = await ouvrir(); if (!d || !id) return null;
     const row = await req(d.transaction(ST, "readonly").objectStore(ST).get(id));
-    return row && row.blob ? URL.createObjectURL(row.blob) : null;
+    if (!row || !row.blob) return null;
+    // 3.9.6 : vidéo de plus de 10 s créée avant le 17/12 (niveau H.264 6.2 refusé par l'iPhone) : en-tête corrigé à la volée
+    return URL.createObjectURL(/^video\//.test(row.blob.type || "") ? await reparerVideo(row.blob) : row.blob);
   } catch { return null; }
 }
 export async function supprimer(ids) {
