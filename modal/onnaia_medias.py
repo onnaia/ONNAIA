@@ -138,14 +138,20 @@ def _assembler_plans(clips: list[bytes], avec_son: bool) -> bytes:
                 niveau = "loudnorm=I=-18:TP=-2:LRA=11," if len(clips) > 1 else ""
                 filtres.append(f"[{i}:a]{debut}{niveau}aresample=48000,afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse[a{i}]")
         n = len(clips)
+        # Après le raccord (concat), ffmpeg perd la cadence de 24 images/s : x264 croyait alors la vidéo à un million
+        # d'images/s et écrivait le niveau H.264 6.2, que l'iPhone refuse de lire (vidéos de plus de 10 s noires et
+        # impossibles à télécharger, 17/12). Les images sont donc renumérotées à 24 images/s exactement (ni doublée ni
+        # perdue), et le niveau 4.1, lu par tous les iPhone, est imposé.
+        cadence = f";[vc]settb=1/{FPS},setpts=N[v]"
         if avec_son:
             graphe = ";".join(filtres) + ";" + "".join(f"[v{i}][a{i}]" for i in range(n)) + \
-                f"concat=n={n}:v=1:a=1[v][a0];[a0]{NIVEAU_SON},aresample=48000[a]"
+                f"concat=n={n}:v=1:a=1[vc][a0];[a0]{NIVEAU_SON},aresample=48000[a]" + cadence
             sorties = ["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "192k"]
         else:
-            graphe = ";".join(filtres) + ";" + "".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]"
+            graphe = ";".join(filtres) + ";" + "".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[vc]" + cadence
             sorties = ["-map", "[v]", "-an"]
-        _ffmpeg(*entrees, "-filter_complex", graphe, *sorties, "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+        _ffmpeg(*entrees, "-filter_complex", graphe, *sorties, "-r", str(FPS), "-c:v", "libx264",
+                "-profile:v", "high", "-level:v", "4.1", "-crf", "18", "-preset", "medium",
                 "-movflags", "+faststart", "fin.mp4", cwd=d)
         return (Path(d) / "fin.mp4").read_bytes()
 
